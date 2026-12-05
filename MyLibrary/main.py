@@ -1,0 +1,51 @@
+import sys
+from PyQt5.QtWidgets import QApplication
+from PyQt5.QtGui import QFontDatabase
+from config import DATA_DIR, DB_PATH, ROOT_DIR
+from database.database import Database
+from ui.main_window import MainWindow
+
+STYLESHEET = """
+QWidget { font-family: 'Segoe UI', 'Tahoma'; font-size: 10pt; }
+QMainWindow, #central { background: #101F30; }
+#sidebar { background: #102236; border-right: 1px solid #34495D; }
+#sideLogo { color: #E0C27B; font-size: 17pt; font-weight: bold; padding: 14px; }
+#navButton { color: #E8EDF2; text-align: right; padding: 12px 14px; border: 0; border-radius: 7px; background: transparent; }
+#navButton:hover { background: #29445D; }
+#navButton:disabled { color: #7D8995; }
+#navButton[active="true"] { color: #F1D38A; background: #29445D; border-right: 3px solid #D6B56D; }
+#versionLabel { color: #8192A2; font-size: 8pt; }
+#dashboard { border-image: none; background-color: #152B40; }
+#welcomeTitle { color: #FFFFFF; font-size: 23pt; font-weight: bold; }
+#welcomeSubtitle { color: #C8D3DD; font-size: 10pt; }
+#brandLabel { color: #E0C27B; font-size: 15pt; font-weight: bold; letter-spacing: 2px; }
+#statCard, #quoteCard, #musicPlayer { background: rgba(28, 52, 74, 235); border: 1px solid #3A5268; border-radius: 12px; }
+#statValue { color: #F0D58F; font-size: 23pt; font-weight: bold; }
+#statTitle { color: #D5DEE6; font-size: 9pt; }
+#sectionHeading { color: #E4C77D; font-size: 12pt; font-weight: bold; }
+#quoteText { color: #FFF4D8; font-size: 18pt; font-weight: bold; padding: 12px 30px; }
+#quoteAuthor { color: #D8C18C; font-size: 9pt; }
+#trackLabel { color: #FFFFFF; font-weight: bold; }
+QPushButton { color: #F6F2E9; background: #304B64; border: 1px solid #50677B; border-radius: 6px; padding: 7px 12px; }
+QPushButton:hover { background: #42617C; }
+QSlider::groove:horizontal { height: 5px; background: #617386; border-radius: 2px; }
+QSlider::handle:horizontal { background: #D6B56D; width: 13px; margin: -5px 0; border-radius: 6px; }
+QListWidget { color: #F7F5EF; background: #172D42; border: 1px solid #43596D; border-radius: 6px; }
+#footerText { color: #D6B56D; font-size: 9pt; }
+"""
+
+
+def main():
+    DATA_DIR.mkdir(parents=True, exist_ok=True)
+    app = QApplication(sys.argv)
+    app.setApplicationName("My Home Library")
+    app.setLayoutDirection(2)  # Qt.RightToLeft
+    app.setStyleSheet(STYLESHEET)
+    database = Database(DB_PATH, ROOT_DIR / "database" / "schema.sql")
+    window = MainWindow(database)
+    window.show()
+    sys.exit(app.exec_())
+
+
+if __name__ == "__main__":
+    main()
