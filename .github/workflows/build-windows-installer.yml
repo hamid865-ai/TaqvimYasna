@@ -53,7 +53,7 @@ jobs:
             $folderPath = Join-Path $env:APP_SOURCE $folder
             if (Test-Path $folderPath) { $pyArgs += @("--add-data", "$folderPath;$folder") }
           }
-          $args += @("--add-data", "$(Join-Path $env:APP_SOURCE 'icon.ico');.")
+          $pyArgs += @("--add-data", "$(Join-Path $env:APP_SOURCE 'icon.ico');.")
           $pyArgs += (Join-Path $env:APP_SOURCE "main.py")
           python @pyArgs
           $exe = Join-Path $env:GITHUB_WORKSPACE "dist\HomeLib\HomeLib.exe"
