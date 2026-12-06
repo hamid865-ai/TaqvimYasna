@@ -1,6 +1,6 @@
 
 # -*- coding: utf-8 -*-
-"""Operational pages for My Home Library. Python 3.8 / PyQt5 compatible."""
+"""Operational pages for HomeLib. Python 3.8 / PyQt5 compatible."""
 import csv
 import shutil
 from pathlib import Path
@@ -366,7 +366,7 @@ class SettingsPage(QWidget):
         note=QLabel("پیشنهاد: پیش از بازیابی، برنامه را ببندید و یک نسخه پشتیبان جداگانه نگه دارید. تاریخ‌های این نسخه با قالب میلادی YYYY-MM-DD ثبت می‌شوند.")
         note.setWordWrap(True); note.setObjectName("mutedLabel"); root.addWidget(note)
     def backup(self):
-        path,_=QFileDialog.getSaveFileName(self,"ذخیره نسخه پشتیبان","MyHomeLibrary_backup.db","SQLite (*.db)")
+        path,_=QFileDialog.getSaveFileName(self,"ذخیره نسخه پشتیبان","HomeLib_backup.db","SQLite (*.db)")
         if not path:return
         try: shutil.copy2(str(self.db_path),path); QMessageBox.information(self,"پشتیبان","نسخه پشتیبان ذخیره شد.")
         except Exception as e: QMessageBox.critical(self,"خطا",str(e))
