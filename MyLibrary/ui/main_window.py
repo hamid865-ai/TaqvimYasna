@@ -1,4 +1,3 @@
-
 # -*- coding: utf-8 -*-
 from PyQt5.QtWidgets import QMainWindow, QWidget, QHBoxLayout, QVBoxLayout, QPushButton, QLabel, QStackedWidget, QMessageBox
 from PyQt5.QtCore import Qt
@@ -11,7 +10,7 @@ class MainWindow(QMainWindow):
         super().__init__()
         self.database = database
         self.nav_buttons = []
-        self.setWindowTitle("کتابخانه شخصی من | My Home Library")
+        self.setWindowTitle("خانه کتاب | HomeLib")
         self.resize(1320, 860)
         self.setMinimumSize(1000, 680)
 
@@ -30,7 +29,7 @@ class MainWindow(QMainWindow):
         side.setContentsMargins(12, 18, 12, 14)
         side.setSpacing(6)
 
-        logo = QLabel("📖\\nMY HOME LIBRARY\\nکتابخانه شخصی من")
+        logo = QLabel("⌂\nHOMELIB\nخانه کتاب")
         logo.setObjectName("sideLogo")
         logo.setAlignment(Qt.AlignCenter)
         side.addWidget(logo)
@@ -55,7 +54,7 @@ class MainWindow(QMainWindow):
             self.nav_buttons.append(button)
 
         side.addStretch(1)
-        version = QLabel("نسخه ۱.۲ | آفلاین")
+        version = QLabel("HomeLib | نسخه ۱.۲.۲")
         version.setObjectName("versionLabel")
         version.setAlignment(Qt.AlignCenter)
         side.addWidget(version)
