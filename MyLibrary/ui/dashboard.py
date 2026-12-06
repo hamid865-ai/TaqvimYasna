@@ -321,11 +321,11 @@ class Dashboard(QWidget):
         # عنوان کتابخانه
         title_box = QVBoxLayout()
 
-        title = QLabel("کتابخانه شخصی من")
+        title = QLabel("خانه کتاب")
         title.setObjectName("welcomeTitle")
         title.setAlignment(Qt.AlignCenter)
 
-        subtitle = QLabel("My Home Library")
+        subtitle = QLabel("HomeLib")
         subtitle.setObjectName("brandLabel")
         subtitle.setAlignment(Qt.AlignCenter)
 
