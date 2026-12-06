@@ -147,7 +147,7 @@ public class MainActivity extends Activity {
         .setNegativeButton("انصراف",null).setPositiveButton("ذخیره",(d,w)->{
             if(title.getText().toString().trim().isEmpty()){toast("عنوان کتاب الزامی است");return;}
             ContentValues v=new ContentValues();v.put("Title",title.getText().toString().trim());
-            v.put("ISBN",isbn.getText().toString().trim());v.put("Description",desc.getText().toString().trim());
+            String code=isbn.getText().toString().trim();if(code.isEmpty())v.putNull("ISBN");else v.put("ISBN",code);v.put("Description",desc.getText().toString().trim());
             v.put("UpdatedAt",new SimpleDateFormat("yyyy-MM-dd HH:mm:ss",Locale.US).format(new Date()));
             if(id==null){v.put("Status","available");db.insert("Books",null,v);}
             else db.update("Books",v,"BookID=?",new String[]{String.valueOf(id)});
