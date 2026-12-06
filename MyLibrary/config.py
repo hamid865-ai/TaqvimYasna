@@ -14,12 +14,13 @@ def resource_path(relative_path):
 
 APP_NAME = "خانه کتاب"
 APP_NAME_EN = "HomeLib"
+LOCAL_APP_DATA = Path(os.environ.get("LOCALAPPDATA", str(Path.home() / "AppData" / "Local")))
+LEGACY_DATA_DIR = LOCAL_APP_DATA / "MyHomeLibrary"
 ROOT_DIR = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent))
 ASSETS_DIR = resource_path("assets")
 ICON_PATH = resource_path("icon.ico")
 
 if getattr(sys, "frozen", False):
-    LOCAL_APP_DATA = Path(os.environ.get("LOCALAPPDATA", str(Path.home() / "AppData" / "Local")))
     DATA_DIR = LOCAL_APP_DATA / "HomeLib"
 else:
     DATA_DIR = Path(__file__).resolve().parent / "data"
