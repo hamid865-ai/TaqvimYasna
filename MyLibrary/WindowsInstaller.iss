@@ -1,5 +1,5 @@
-#define MyAppName "خانه کتاب | HomeLib"
-#define MyAppVersion "1.2.2"
+#define MyAppName "خانه کتاب - HomeLib"
+#define MyAppVersion "1.2.3"
 #define MyAppExeName "HomeLib.exe"
 
 #ifndef SourceDir
@@ -18,7 +18,7 @@ AppName={#MyAppName}
 AppVersion={#MyAppVersion}
 AppPublisher=HomeLib
 DefaultDirName={localappdata}\Programs\HomeLib
-DefaultGroupName={#MyAppName}
+DefaultGroupName=HomeLib
 DisableProgramGroupPage=yes
 PrivilegesRequired=lowest
 ArchitecturesAllowed=x64
