@@ -1,9 +1,9 @@
 import sys
 import shutil
-from PyQt5.QtWidgets import QApplication
-from PyQt5.QtGui import QFontDatabase
 from pathlib import Path
-from config import DATA_DIR, DB_PATH, SCHEMA_PATH, INITIAL_DB_PATH
+from PyQt5.QtWidgets import QApplication
+from PyQt5.QtGui import QIcon
+from config import APP_NAME, DATA_DIR, DB_PATH, SCHEMA_PATH, INITIAL_DB_PATH, ICON_PATH
 from database.database import Database
 from ui.main_window import MainWindow
 
@@ -40,15 +40,16 @@ QListWidget { color: #F7F5EF; background: #172D42; border: 1px solid #43596D; bo
 def main():
     DATA_DIR.mkdir(parents=True, exist_ok=True)
     if not DB_PATH.exists():
-        # Preserve a database created by the previous installed build, if present.
         legacy_db = Path(sys.executable).resolve().parent / "data" / "library.db"
         if getattr(sys, "frozen", False) and legacy_db.is_file():
             shutil.copy2(str(legacy_db), str(DB_PATH))
         elif INITIAL_DB_PATH.is_file():
             shutil.copy2(str(INITIAL_DB_PATH), str(DB_PATH))
     app = QApplication(sys.argv)
-    app.setApplicationName("My Home Library")
-    app.setLayoutDirection(2)  # Qt.RightToLeft
+    app.setApplicationName(APP_NAME)
+    if ICON_PATH.is_file():
+        app.setWindowIcon(QIcon(str(ICON_PATH)))
+    app.setLayoutDirection(2)
     app.setStyleSheet(STYLESHEET)
     database = Database(DB_PATH, SCHEMA_PATH)
     window = MainWindow(database, DB_PATH)
