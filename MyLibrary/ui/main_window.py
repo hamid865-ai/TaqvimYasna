@@ -1,166 +1,107 @@
 
-from PyQt5.QtWidgets import (
-    QMainWindow, QWidget, QHBoxLayout, QVBoxLayout,
-    QPushButton, QLabel, QStackedWidget
-)
+# -*- coding: utf-8 -*-
+from PyQt5.QtWidgets import QMainWindow, QWidget, QHBoxLayout, QVBoxLayout, QPushButton, QLabel, QStackedWidget, QMessageBox
 from PyQt5.QtCore import Qt
-
 from ui.dashboard import Dashboard
+from ui.pages import build_pages
 
 
 class MainWindow(QMainWindow):
-    def __init__(self, database):
+    def __init__(self, database, db_path):
         super().__init__()
-
         self.database = database
         self.nav_buttons = []
-
         self.setWindowTitle("کتابخانه شخصی من | My Home Library")
-        self.resize(1280, 820)
-        self.setMinimumSize(960, 650)
+        self.resize(1320, 860)
+        self.setMinimumSize(1000, 680)
 
         central = QWidget()
         central.setObjectName("central")
         self.setCentralWidget(central)
-
         outer = QHBoxLayout(central)
         outer.setContentsMargins(0, 0, 0, 0)
         outer.setSpacing(0)
-
-        # جهت چیدمان: منو در سمت راست
         outer.setDirection(QHBoxLayout.RightToLeft)
 
-        # نوار کناری
         sidebar = QWidget()
         sidebar.setObjectName("sidebar")
-        sidebar.setFixedWidth(220)
-
+        sidebar.setFixedWidth(230)
         side = QVBoxLayout(sidebar)
-        side.setContentsMargins(14, 24, 14, 18)
-        side.setSpacing(10)
+        side.setContentsMargins(12, 18, 12, 14)
+        side.setSpacing(6)
 
-        # لوگو
-        logo = QLabel("📖\nMy Home Library\nکتابخانه من")
+        logo = QLabel("📖\\nMY HOME LIBRARY\\nکتابخانه شخصی من")
         logo.setObjectName("sideLogo")
         logo.setAlignment(Qt.AlignCenter)
         side.addWidget(logo)
+        side.addSpacing(8)
 
-        side.addSpacing(18)
-
-        # صفحات برنامه
         self.stack = QStackedWidget()
-
         self.dashboard = Dashboard(database)
         self.stack.addWidget(self.dashboard)
+        self.pages = [("داشبورد", self.dashboard)]
+        for title, page in build_pages(database, db_path):
+            self.stack.addWidget(page)
+            self.pages.append((title, page))
 
-        nav_items = [
-            "داشبورد",
-            "مدیریت کتاب‌ها",
-            "نویسندگان و مترجمان",
-            "دسته‌بندی و قفسه‌ها",
-            "اشخاص",
-            "امانت کتاب",
-            "مدیریت مطالعه",
-            "جستجوی پیشرفته",
-            "گزارش‌ها",
-            "تنظیمات"
-        ]
-
-        for index, name in enumerate(nav_items):
-
-            button = QPushButton(name)
+        for index, (title, page) in enumerate(self.pages):
+            button = QPushButton(title)
             button.setObjectName("navButton")
             button.setCursor(Qt.PointingHandCursor)
-            button.setMinimumHeight(48)
-
-            if index == 0:
-                button.setProperty("active", True)
-                button.clicked.connect(
-                    lambda checked=False, i=index:
-                    self.activateMenu(i)
-                )
-            else:
-                button.setProperty("active", False)
-                button.setEnabled(False)
-                button.setToolTip(
-                    "این بخش در مراحل بعدی توسعه فعال می‌شود."
-                )
-
-            self.nav_buttons.append(button)
+            button.setMinimumHeight(39)
+            button.setProperty("active", index == 0)
+            button.clicked.connect(lambda checked=False, i=index: self.activateMenu(i))
             side.addWidget(button)
+            self.nav_buttons.append(button)
 
         side.addStretch(1)
-
-        version = QLabel("نسخه آغازین ۱.۰")
+        version = QLabel("نسخه ۱.۲ | آفلاین")
         version.setObjectName("versionLabel")
         version.setAlignment(Qt.AlignCenter)
         side.addWidget(version)
-
-        # منو سمت راست، محتوای برنامه سمت چپ
         outer.addWidget(sidebar)
         outer.addWidget(self.stack, 1)
 
-        # ظاهر کلی
         self.setStyleSheet("""
-            QWidget#central {
-                background-color: #071d33;
-            }
-
-            QWidget#sidebar {
-                background-color: #061c32;
-                border-left: 2px solid #c99a36;
-            }
-
-            QLabel#sideLogo {
-                color: #e7bd62;
-                font-size: 19px;
-                font-weight: bold;
-                padding: 15px;
-                border-bottom: 1px solid #a77c2b;
-            }
-
-            QPushButton#navButton {
-                background-color: #103452;
-                color: white;
-                border: 1px solid #41617b;
-                border-radius: 10px;
-                padding: 10px;
-                font-size: 14px;
-                font-weight: bold;
-                text-align: right;
-            }
-
-            QPushButton#navButton:hover {
-                background-color: #1b4b6c;
-                border: 1px solid #d4a944;
-            }
-
-            QPushButton#navButton[active="true"] {
-                background-color: #d9aa4b;
-                color: #082039;
-                border: 2px solid #f5d68b;
-                font-weight: bold;
-            }
-
-            QPushButton#navButton:disabled {
-                color: #9aabb9;
-                background-color: #102b42;
-                border: 1px solid #29445a;
-            }
-
-            QLabel#versionLabel {
-                color: #b8a06e;
-                font-size: 11px;
-            }
+            QWidget#central { background: #071d33; }
+            QWidget#sidebar { background: #061c32; border-left: 2px solid #c99a36; }
+            QLabel#sideLogo { color:#e7bd62; font-size:15px; font-weight:bold; padding:10px; border-bottom:1px solid #a77c2b; }
+            QPushButton#navButton { background:#103452; color:white; border:1px solid #294b65; border-radius:7px; padding:6px 9px; font-size:11px; font-weight:bold; text-align:right; }
+            QPushButton#navButton:hover { background:#1b4b6c; border:1px solid #d4a944; }
+            QPushButton#navButton[active="true"] { background:#d9aa4b; color:#082039; border:2px solid #f5d68b; }
+            QLabel#versionLabel, QLabel#mutedLabel { color:#b8c5d0; font-size:10px; }
+            QLabel#pageTitle { color:#f0cf7a; font-size:20px; font-weight:bold; padding:7px; }
+            QTableWidget { background:#f8f6f0; alternate-background-color:#e9edf0; color:#172b3d; gridline-color:#c6cdd3; selection-background-color:#d8b35f; selection-color:#14283c; border:1px solid #9eafbd; border-radius:6px; }
+            QHeaderView::section { background:#173b58; color:#f4d58b; padding:7px; border:1px solid #38566e; font-weight:bold; }
+            QLineEdit, QTextEdit, QComboBox, QSpinBox, QDoubleSpinBox { background:#fff; color:#14283c; border:1px solid #9aabb9; border-radius:5px; padding:6px; }
+            QPushButton { color:#f6f2e9; background:#304b64; border:1px solid #50677b; border-radius:6px; padding:7px 10px; }
+            QPushButton:hover { background:#42617c; }
+            QTabWidget::pane { border:1px solid #526b80; }
+            QTabBar::tab { background:#173b58; color:white; padding:8px 14px; }
+            QTabBar::tab:selected { background:#d9aa4b; color:#082039; }
+            QCheckBox { color:#17334b; }
         """)
 
     def activateMenu(self, index):
-
         for i, button in enumerate(self.nav_buttons):
             button.setProperty("active", i == index)
-
             button.style().unpolish(button)
             button.style().polish(button)
             button.update()
-
         self.stack.setCurrentIndex(index)
+        page = self.stack.currentWidget()
+        if page is self.dashboard:
+            self.dashboard.refresh_stats()
+        elif hasattr(page, "refresh"):
+            try:
+                page.refresh()
+            except TypeError:
+                pass
+
+    def closeEvent(self, event):
+        answer = QMessageBox.question(self, "خروج", "از برنامه خارج می‌شوید؟",
+                                      QMessageBox.Yes | QMessageBox.No, QMessageBox.No)
+        if answer == QMessageBox.Yes:
+            event.accept()
+        else:
+            event.ignore()

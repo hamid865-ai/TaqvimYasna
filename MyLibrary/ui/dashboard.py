@@ -24,6 +24,30 @@ def to_persian_digits(value):
     return str(value).translate(table)
 
 
+def gregorian_to_jalali(gy, gm, gd):
+    g_days = [0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334]
+    gy2 = gy - 1600
+    days = (365 * gy2 + (gy2 + 3) // 4 - (gy2 + 99) // 100
+            + (gy2 + 399) // 400 + gd + g_days[gm - 1])
+    if gm > 2 and ((gy % 4 == 0 and gy % 100 != 0) or gy % 400 == 0):
+        days += 1
+    days -= 79
+    jy = 979 + 33 * (days // 12053)
+    days %= 12053
+    jy += 4 * (days // 1461)
+    days %= 1461
+    if days > 365:
+        jy += (days - 1) // 365
+        days = (days - 1) % 365
+    if days < 186:
+        jm = 1 + days // 31
+        jd = 1 + days % 31
+    else:
+        jm = 7 + (days - 186) // 30
+        jd = 1 + (days - 186) % 30
+    return jy, jm, jd
+
+
 # --------------------------------------------------
 # ساعت عقربه ای
 # --------------------------------------------------
@@ -536,11 +560,9 @@ class Dashboard(QWidget):
             )
         )
 
+        jy, jm, jd = gregorian_to_jalali(now.year, now.month, now.day)
         self.day_label.setText(
-            "تاریخ میلادی: " +
-            to_persian_digits(
-                now.strftime("%Y/%m/%d")
-            )
+            "تاریخ شمسی: " + to_persian_digits("%04d/%02d/%02d" % (jy, jm, jd))
         )
 
         self.analog_clock.update()
