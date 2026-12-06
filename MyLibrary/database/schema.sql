@@ -1,0 +1,132 @@
+PRAGMA foreign_keys = ON;
+
+CREATE TABLE IF NOT EXISTS Books (
+    BookID INTEGER PRIMARY KEY AUTOINCREMENT,
+    ISBN TEXT UNIQUE,
+    Title TEXT NOT NULL,
+    Subtitle TEXT,
+    PublisherID INTEGER REFERENCES Publishers(PublisherID),
+    PublicationYear INTEGER,
+    Edition TEXT,
+    PageCount INTEGER,
+    Language TEXT,
+    CategoryID INTEGER REFERENCES Categories(CategoryID),
+    ShelfID INTEGER REFERENCES Shelves(ShelfID),
+    PurchaseDate TEXT,
+    PurchasePrice REAL DEFAULT 0,
+    CoverPath TEXT,
+    Description TEXT,
+    Status TEXT NOT NULL DEFAULT 'available',
+    CreatedAt TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UpdatedAt TEXT
+);
+
+CREATE TABLE IF NOT EXISTS Persons (
+    PersonID INTEGER PRIMARY KEY AUTOINCREMENT,
+    FullName TEXT NOT NULL,
+    Phone TEXT,
+    Email TEXT,
+    Notes TEXT,
+    IsActive INTEGER NOT NULL DEFAULT 1
+);
+
+CREATE TABLE IF NOT EXISTS Authors (
+    AuthorID INTEGER PRIMARY KEY AUTOINCREMENT,
+    FullName TEXT NOT NULL,
+    Biography TEXT
+);
+
+CREATE TABLE IF NOT EXISTS BookAuthors (
+    BookID INTEGER NOT NULL REFERENCES Books(BookID) ON DELETE CASCADE,
+    AuthorID INTEGER NOT NULL REFERENCES Authors(AuthorID),
+    Role TEXT NOT NULL DEFAULT 'author',
+    PRIMARY KEY (BookID, AuthorID, Role)
+);
+
+CREATE TABLE IF NOT EXISTS Publishers (
+    PublisherID INTEGER PRIMARY KEY AUTOINCREMENT,
+    PublisherName TEXT NOT NULL UNIQUE
+);
+
+CREATE TABLE IF NOT EXISTS Categories (
+    CategoryID INTEGER PRIMARY KEY AUTOINCREMENT,
+    CategoryName TEXT NOT NULL UNIQUE,
+    ParentCategoryID INTEGER REFERENCES Categories(CategoryID)
+);
+
+CREATE TABLE IF NOT EXISTS Shelves (
+    ShelfID INTEGER PRIMARY KEY AUTOINCREMENT,
+    LibraryName TEXT NOT NULL DEFAULT 'کتابخانه اصلی',
+    ShelfName TEXT NOT NULL,
+    ShelfNumber TEXT,
+    Description TEXT
+);
+
+CREATE TABLE IF NOT EXISTS Loans (
+    LoanID INTEGER PRIMARY KEY AUTOINCREMENT,
+    BookID INTEGER NOT NULL REFERENCES Books(BookID),
+    PersonID INTEGER NOT NULL REFERENCES Persons(PersonID),
+    LoanDate TEXT NOT NULL,
+    DueDate TEXT,
+    ReturnDate TEXT,
+    Notes TEXT
+);
+
+CREATE TABLE IF NOT EXISTS ReadingSessions (
+    SessionID INTEGER PRIMARY KEY AUTOINCREMENT,
+    BookID INTEGER NOT NULL REFERENCES Books(BookID),
+    PersonID INTEGER REFERENCES Persons(PersonID),
+    SessionDate TEXT NOT NULL,
+    PagesRead INTEGER NOT NULL DEFAULT 0,
+    StartPage INTEGER,
+    EndPage INTEGER,
+    Notes TEXT
+);
+
+CREATE TABLE IF NOT EXISTS Reviews (
+    ReviewID INTEGER PRIMARY KEY AUTOINCREMENT,
+    BookID INTEGER NOT NULL REFERENCES Books(BookID),
+    PersonID INTEGER REFERENCES Persons(PersonID),
+    Rating INTEGER CHECK (Rating BETWEEN 1 AND 5),
+    ReviewText TEXT,
+    CreatedAt TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS Quotes (
+    QuoteID INTEGER PRIMARY KEY AUTOINCREMENT,
+    QuoteText TEXT NOT NULL UNIQUE,
+    Author TEXT DEFAULT 'سخن کتابخانه',
+    Category TEXT,
+    IsActive INTEGER NOT NULL DEFAULT 1
+);
+
+CREATE TABLE IF NOT EXISTS QuoteHistory (
+    HistoryID INTEGER PRIMARY KEY AUTOINCREMENT,
+    QuoteID INTEGER NOT NULL REFERENCES Quotes(QuoteID),
+    DisplayDate TEXT NOT NULL UNIQUE
+);
+
+CREATE TABLE IF NOT EXISTS MusicTracks (
+    TrackID INTEGER PRIMARY KEY AUTOINCREMENT,
+    FilePath TEXT NOT NULL UNIQUE,
+    DisplayName TEXT NOT NULL,
+    SortOrder INTEGER NOT NULL DEFAULT 0,
+    IsActive INTEGER NOT NULL DEFAULT 1
+);
+
+CREATE TABLE IF NOT EXISTS Reminders (
+    ReminderID INTEGER PRIMARY KEY AUTOINCREMENT,
+    Title TEXT NOT NULL,
+    ReminderDate TEXT,
+    Notes TEXT,
+    IsDone INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE TABLE IF NOT EXISTS Settings (
+    SettingKey TEXT PRIMARY KEY,
+    SettingValue TEXT
+);
+
+CREATE INDEX IF NOT EXISTS IX_Books_Title ON Books(Title);
+CREATE INDEX IF NOT EXISTS IX_Loans_DueDate ON Loans(DueDate);
+CREATE INDEX IF NOT EXISTS IX_ReadingSessions_Date ON ReadingSessions(SessionDate);
