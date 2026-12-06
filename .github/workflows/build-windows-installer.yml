@@ -82,12 +82,12 @@ jobs:
       - name: Publish HomeLib release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: homelib-windows-v1.2.2
-          name: خانه کتاب | HomeLib 1.2.2
+          tag_name: homelib-windows-v1.2.3
+          name: خانه کتاب | HomeLib 1.2.3
           prerelease: false
           files: installer/HomeLib_Setup.exe
           body: |
-            نسخه نصب ویندوز «خانه کتاب | HomeLib».
+            نسخه نصب ویندوز «خانه کتاب | HomeLib» (1.2.3).
             - بسته‌بندی database/schema.sql
             - آیکون اختصاصی سرمه‌ای و طلایی
             - نصب کاربرمحور بدون Administrator
