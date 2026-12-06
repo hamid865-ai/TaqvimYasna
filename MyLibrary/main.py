@@ -3,7 +3,7 @@ import shutil
 from pathlib import Path
 from PyQt5.QtWidgets import QApplication
 from PyQt5.QtGui import QIcon
-from config import APP_NAME, DATA_DIR, DB_PATH, SCHEMA_PATH, INITIAL_DB_PATH, ICON_PATH
+from config import APP_NAME, DATA_DIR, DB_PATH, SCHEMA_PATH, INITIAL_DB_PATH, ICON_PATH, LEGACY_DATA_DIR
 from database.database import Database
 from ui.main_window import MainWindow
 
@@ -40,6 +40,9 @@ QListWidget { color: #F7F5EF; background: #172D42; border: 1px solid #43596D; bo
 def main():
     DATA_DIR.mkdir(parents=True, exist_ok=True)
     if not DB_PATH.exists():
+        previous_install_db = LEGACY_DATA_DIR / "library.db"
+        if previous_install_db.is_file():
+            shutil.copy2(str(previous_install_db), str(DB_PATH))
         legacy_db = Path(sys.executable).resolve().parent / "data" / "library.db"
         if getattr(sys, "frozen", False) and legacy_db.is_file():
             shutil.copy2(str(legacy_db), str(DB_PATH))
