@@ -14,7 +14,7 @@
 
 [Setup]
 AppId={{A28E7A61-1B34-4A1A-9C51-7A19C4D8A210}
-AppName={#MyAppName}
+AppName=خانه کتاب - HomeLib
 AppVersion={#MyAppVersion}
 AppPublisher=HomeLib
 DefaultDirName={localappdata}\Programs\HomeLib
@@ -45,8 +45,8 @@ Source: "{#SourceDir}\*"; DestDir: "{app}"; Excludes: "data\library.db"; Flags: 
 Source: "{#SourceDir}\data\library.db"; DestDir: "{app}\data"; Flags: onlyifdoesntexist uninsneveruninstall
 
 [Icons]
-Name: "{autoprograms}\خانه کتاب"; Filename: "{app}\{#MyAppExeName}"; IconFilename: "{app}\{#MyAppExeName}"
-Name: "{autodesktop}\خانه کتاب"; Filename: "{app}\{#MyAppExeName}"; IconFilename: "{app}\{#MyAppExeName}"; Tasks: desktopicon
+Name: "{autoprograms}\HomeLib"; Filename: "{app}\{#MyAppExeName}"; IconFilename: "{app}\{#MyAppExeName}"
+Name: "{autodesktop}\HomeLib"; Filename: "{app}\{#MyAppExeName}"; IconFilename: "{app}\{#MyAppExeName}"; Tasks: desktopicon
 
 [Tasks]
 Name: "desktopicon"; Description: "ایجاد میانبر روی دسکتاپ"; GroupDescription: "میانبرها:"; Flags: checkedonce
