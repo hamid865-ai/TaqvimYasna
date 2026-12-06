@@ -44,18 +44,18 @@ jobs:
         shell: pwsh
         run: |
           Set-Location $env:APP_SOURCE
-          $args = @("-m", "PyInstaller", "--noconfirm", "--clean", "--windowed", "--onedir",
+          $pyArgs = @("-m", "PyInstaller", "--noconfirm", "--clean", "--windowed", "--onedir",
             "--name", "HomeLib", "--icon", (Join-Path $env:APP_SOURCE "icon.ico"),
             "--distpath", (Join-Path $env:GITHUB_WORKSPACE "dist"),
             "--workpath", (Join-Path $env:GITHUB_WORKSPACE "build"),
             "--collect-all", "PyQt5", "--hidden-import", "PyQt5.sip")
           foreach ($folder in @("assets", "data", "database")) {
             $folderPath = Join-Path $env:APP_SOURCE $folder
-            if (Test-Path $folderPath) { $args += @("--add-data", "$folderPath;$folder") }
+            if (Test-Path $folderPath) { $pyArgs += @("--add-data", "$folderPath;$folder") }
           }
           $args += @("--add-data", "$(Join-Path $env:APP_SOURCE 'icon.ico');.")
-          $args += (Join-Path $env:APP_SOURCE "main.py")
-          python @args
+          $pyArgs += (Join-Path $env:APP_SOURCE "main.py")
+          python @pyArgs
           $exe = Join-Path $env:GITHUB_WORKSPACE "dist\HomeLib\HomeLib.exe"
           if (!(Test-Path $exe)) { throw "HomeLib.exe was not created." }
           if (!(Test-Path (Join-Path $env:GITHUB_WORKSPACE "dist\HomeLib\database\schema.sql"))) {
