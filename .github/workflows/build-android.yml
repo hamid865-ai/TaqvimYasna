@@ -1,0 +1,71 @@
+name: Build My Home Library Android APK
+
+on:
+  push:
+    paths:
+      - 'MyLibrary/AndroidApp/**'
+      - 'MyLibrary/MyHomeLibrary.zip'
+      - '.github/workflows/build-android.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  APP_DIR: MyLibrary/AndroidApp
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK packages
+        run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+
+      - name: Prepare original Windows database and dashboard background
+        run: |
+          mkdir -p "$APP_DIR/app/src/main/assets"
+          mkdir -p /tmp/mhl-seed
+          unzip -q MyLibrary/MyHomeLibrary.zip -d /tmp/mhl-seed
+          cp /tmp/mhl-seed/MyHomeLibrary/data/library.db "$APP_DIR/app/src/main/assets/library.db"
+          cp /tmp/mhl-seed/MyHomeLibrary/assets/dashboard_bg.png "$APP_DIR/app/src/main/assets/dashboard_bg.png"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Build debug APK
+        working-directory: ${{ env.APP_DIR }}
+        run: gradle --no-daemon assembleDebug
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: MyHomeLibrary-Android-APK
+          path: ${{ env.APP_DIR }}/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Publish APK release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: android-build-${{ github.run_number }}
+          name: My Home Library Android build ${{ github.run_number }}
+          prerelease: true
+          files: ${{ env.APP_DIR }}/app/build/outputs/apk/debug/app-debug.apk
+          body: |
+            نسخه آزمایشی اندروید کتابخانه شخصی من.
+            دیتابیس اولیه از نسخه ویندوز پروژه تهیه شده است.
+            این نسخه برای آزمایش نصب و کارکرد اولیه منتشر شده است.
