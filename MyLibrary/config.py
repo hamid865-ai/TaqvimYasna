@@ -12,15 +12,15 @@ def resource_path(relative_path):
     return base_path / relative_path
 
 
-APP_NAME = "کتابخانه شخصی من"
+APP_NAME = "خانه کتاب"
+APP_NAME_EN = "HomeLib"
 ROOT_DIR = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent))
 ASSETS_DIR = resource_path("assets")
+ICON_PATH = resource_path("icon.ico")
 
-# A frozen application must not try to write its database beside the EXE
-# (Program Files is normally not writable for standard users).
 if getattr(sys, "frozen", False):
     LOCAL_APP_DATA = Path(os.environ.get("LOCALAPPDATA", str(Path.home() / "AppData" / "Local")))
-    DATA_DIR = LOCAL_APP_DATA / "MyHomeLibrary"
+    DATA_DIR = LOCAL_APP_DATA / "HomeLib"
 else:
     DATA_DIR = Path(__file__).resolve().parent / "data"
 
