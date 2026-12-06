@@ -43,11 +43,12 @@ def main():
         previous_install_db = LEGACY_DATA_DIR / "library.db"
         if previous_install_db.is_file():
             shutil.copy2(str(previous_install_db), str(DB_PATH))
-        legacy_db = Path(sys.executable).resolve().parent / "data" / "library.db"
-        if getattr(sys, "frozen", False) and legacy_db.is_file():
-            shutil.copy2(str(legacy_db), str(DB_PATH))
-        elif INITIAL_DB_PATH.is_file():
-            shutil.copy2(str(INITIAL_DB_PATH), str(DB_PATH))
+        else:
+            legacy_db = Path(sys.executable).resolve().parent / "data" / "library.db"
+            if getattr(sys, "frozen", False) and legacy_db.is_file():
+                shutil.copy2(str(legacy_db), str(DB_PATH))
+            elif INITIAL_DB_PATH.is_file():
+                shutil.copy2(str(INITIAL_DB_PATH), str(DB_PATH))
     app = QApplication(sys.argv)
     app.setApplicationName(APP_NAME)
     if ICON_PATH.is_file():
