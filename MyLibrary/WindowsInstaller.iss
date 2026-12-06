@@ -1,5 +1,5 @@
 #define MyAppName "خانه کتاب - HomeLib"
-#define MyAppVersion "1.2.3"
+#define MyAppVersion "1.2.4"
 #define MyAppExeName "HomeLib.exe"
 
 #ifndef SourceDir
