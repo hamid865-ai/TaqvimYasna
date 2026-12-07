@@ -73,10 +73,18 @@ jobs:
           from pathlib import Path
 
           root = Path(os.environ["APP_SOURCE"])
+          if not (root / "main.py").is_file() or not (root / "database" / "__init__.py").is_file():
+              raise RuntimeError("APP_SOURCE does not point to the HomeLib source folder: {}".format(root))
+
           os.chdir(str(root))
+          # The repository also contains a separate top-level Yasna/database package.
+          # Put HomeLib first and verify Python resolves the intended package.
           sys.path.insert(0, str(root))
 
           from database.database import Database
+          import database.database as database_module
+          if Path(database_module.__file__).resolve().parent != (root / "database").resolve():
+              raise RuntimeError("Wrong database package imported: {}".format(database_module.__file__))
           from auth import AuthService
           from ui.reading_features import StudyPage, StatisticsPage, BookRoulettePage
           from ui.book_details import BookDetailsDialog, SpeechWorker
