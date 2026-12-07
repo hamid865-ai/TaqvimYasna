@@ -192,6 +192,5 @@ CREATE TABLE IF NOT EXISTS BookSelections (
 CREATE INDEX IF NOT EXISTS IX_Books_Title ON Books(Title);
 CREATE INDEX IF NOT EXISTS IX_Loans_DueDate ON Loans(DueDate);
 CREATE INDEX IF NOT EXISTS IX_ReadingSessions_Date ON ReadingSessions(SessionDate);
-CREATE INDEX IF NOT EXISTS IX_ReadingSessions_User ON ReadingSessions(UserID);
 CREATE INDEX IF NOT EXISTS IX_QuizAttempts_User ON QuizAttempts(UserID);
 CREATE INDEX IF NOT EXISTS IX_UserBookProgress_User ON UserBookProgress(UserID);
