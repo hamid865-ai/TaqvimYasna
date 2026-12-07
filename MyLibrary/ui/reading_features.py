@@ -702,12 +702,25 @@ class StudyPage(QWidget):
             QMessageBox.information(self, "پایان مطالعه", "برای شرکت در آزمون، ابتدا گزینه «اتمام مطالعه این کتاب» را ثبت کنید.")
             return
         if count < 10:
-            QMessageBox.information(
-                self, "آزمون آماده نیست",
-                "برای این کتاب هنوز ۱۰ سؤال فعال ثبت نشده است.\n"
-                "از دکمه «ثبت / جایگزینی ۱۰ سؤال آزمون» استفاده کنید."
-            )
-            return
+            with self.db.session() as c:
+                has_text = c.execute(
+                    "SELECT 1 FROM BookTexts WHERE BookID=?", (book_id,)
+                ).fetchone()
+            if has_text:
+                try:
+                    generate_text_quiz(self.db, book_id)
+                    count = 10
+                except Exception as exc:
+                    QMessageBox.warning(self, "ساخت آزمون", str(exc))
+                    return
+            else:
+                QMessageBox.information(
+                    self, "آزمون آماده نیست",
+                    "برای این کتاب هنوز ۱۰ سؤال فعال ثبت نشده و متن کتاب هم وارد نشده است.\n"
+                    "ابتدا فایل PDF، EPUB یا TXT را وارد کنید تا آزمون ساده خودکار ساخته شود، "
+                    "یا ۱۰ سؤال را دستی ثبت کنید."
+                )
+                return
         dialog = QuizDialog(self.db, self.user, book_id, row["Title"], self)
         if dialog.exec_() == QDialog.Accepted:
             self.status.setText("آزمون ثبت شد. برای دیدن امتیاز به بخش آمار و رتبه‌بندی بروید.")
