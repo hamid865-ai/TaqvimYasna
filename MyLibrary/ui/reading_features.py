@@ -841,7 +841,11 @@ class BookRoulettePage(QWidget):
                      AND NOT EXISTS(SELECT 1 FROM BookSelections s
                                     WHERE s.UserID=? AND s.BookID=b.BookID
                                       AND s.Status IN ('selected','completed'))
-                   ORDER BY RANDOM() LIMIT 1""", (self.user["UserID"],)
+                     AND NOT EXISTS(SELECT 1 FROM UserBookProgress p
+                                    WHERE p.UserID=? AND p.BookID=b.BookID
+                                      AND p.Status='completed')
+                   ORDER BY RANDOM() LIMIT 1""",
+                (self.user["UserID"], self.user["UserID"])
             ).fetchone()
         if not row:
             self.current_book = None
