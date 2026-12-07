@@ -66,7 +66,7 @@ jobs:
         run: |
           python -m compileall -q $env:APP_SOURCE
           $env:PYTHONPATH = $env:APP_SOURCE
-          python -c "import os,tempfile,sys; from pathlib import Path; root=Path(os.environ['APP_SOURCE']); os.chdir(str(root)); sys.path.insert(0,str(root)); from database.database import Database; from auth import AuthService; from ui.reading_features import StudyPage,StatisticsPage,BookRoulettePage; from PyQt5.QtWidgets import QApplication; from ui.main_window import MainWindow; t=tempfile.TemporaryDirectory(); d=Database(Path(t.name)/'test.db',root/'database'/'schema.sql'); a=AuthService(d); u=a.create_user('testuser','Test User','secret123','admin'); assert a.authenticate('testuser','secret123') is not None; assert a.authenticate('testuser','wrong') is None; assert 'UserID' in d._columns(d.connect(),'ReadingSessions'); app=QApplication([]); window=MainWindow(d,Path(t.name)/'test.db',u,a); assert len(window.pages)>=10; assert window.theme_selector.count()==3; window.theme_selector.setCurrentIndex(1); assert window.dashboard.theme_id=="light"; window.theme_selector.setCurrentIndex(2); assert window.dashboard.theme_id=="magic"; print('HomeLib database/auth/UI smoke test passed')"
+          python -c "import os,tempfile,sys; from pathlib import Path; root=Path(os.environ['APP_SOURCE']); os.chdir(str(root)); sys.path.insert(0,str(root)); from database.database import Database; from auth import AuthService; from ui.reading_features import StudyPage,StatisticsPage,BookRoulettePage; from ui.book_details import BookDetailsDialog,SpeechWorker; from PyQt5.QtMultimedia import QMediaPlayer; from PyQt5.QtWidgets import QApplication; from ui.main_window import MainWindow; t=tempfile.TemporaryDirectory(); d=Database(Path(t.name)/'test.db',root/'database'/'schema.sql'); a=AuthService(d); u=a.create_user('testuser','Test User','secret123','admin'); assert a.authenticate('testuser','secret123') is not None; assert a.authenticate('testuser','wrong') is None; assert 'UserID' in d._columns(d.connect(),'ReadingSessions'); app=QApplication([]); window=MainWindow(d,Path(t.name)/'test.db',u,a); assert len(window.pages)>=10; assert window.theme_selector.count()==3; window.theme_selector.setCurrentIndex(1); assert window.dashboard.theme_id=="light"; window.theme_selector.setCurrentIndex(2); assert window.dashboard.theme_id=="magic"; print('HomeLib database/auth/UI smoke test passed')"
       - name: Install Inno Setup
         run: choco install innosetup --yes --no-progress
       - name: Build installer
@@ -88,13 +88,16 @@ jobs:
       - name: Publish HomeLib release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: homelib-windows-v1.4.0
-          name: خانه کتاب | HomeLib 1.4.0
+          tag_name: homelib-windows-v1.5.0
+          name: خانه کتاب | HomeLib 1.5.0
           prerelease: false
           files: installer/HomeLib_Setup.exe
           body: |
-            نسخه نصب ویندوز «خانه کتاب | HomeLib» (1.4.0).
+            نسخه نصب ویندوز «خانه کتاب | HomeLib» (1.5.0).
             - سه پوسته قابل انتخاب: سرمه‌ای و طلایی، روشن و کتابخانه جادویی
+            - انتخاب تصویر جلد از پوشه‌های ویندوز و کپی امن در پوشه Covers
+            - نمایش فرم جزئیات کتاب با جلد، مشخصات و خلاصه با دابل‌کلیک
+            - خواندن فارسی خلاصه یا متن کامل واردشده کتاب با کنترل مکث، ادامه، توقف و سرعت
             - ذخیره خودکار پوسته انتخابی کاربر
             - ورود و مدیریت حساب‌های کاربری مستقل
             - زمان‌سنج و تاریخچه مطالعه مستقل هر کاربر
