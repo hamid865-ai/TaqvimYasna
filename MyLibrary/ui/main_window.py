@@ -45,7 +45,7 @@ class MainWindow(QMainWindow):
         self.dashboard = Dashboard(database)
         self.stack.addWidget(self.dashboard)
         self.pages = [("داشبورد", self.dashboard)]
-        for title, page in build_pages(database, db_path):
+        for title, page in build_pages(database, db_path, current_user):
             self.stack.addWidget(page)
             self.pages.append((title, page))
 
