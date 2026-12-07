@@ -178,7 +178,7 @@ def generate_text_quiz(db, book_id):
     candidates = []
     used_targets = set()
     for sentence in sentences:
-        words = re.findall(r"[\\w‌]+", sentence, re.UNICODE)
+        words = re.findall(r"[\w‌]+", sentence, re.UNICODE)
         eligible = [w for w in words if len(w) >= 4 and
                     w not in PERSIAN_STOP_WORDS and not w.isdigit() and
                     w not in used_targets]
