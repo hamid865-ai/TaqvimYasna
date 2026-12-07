@@ -194,7 +194,7 @@ def generate_text_quiz(db, book_id):
             continue
         choices = random.sample(distractors, 3) + [target]
         random.shuffle(choices)
-        masked = re.sub(r"(?<!\\w)" + re.escape(target) + r"(?!\\w)", "□□□□", sentence, count=1)
+        masked = re.sub(r"(?<!\w)" + re.escape(target) + r"(?!\w)", "□□□□", sentence, count=1)
         if len(masked) > 280:
             masked = masked[:277] + "..."
         candidates.append((
