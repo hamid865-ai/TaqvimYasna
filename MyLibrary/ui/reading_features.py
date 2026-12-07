@@ -31,6 +31,7 @@ def user_metrics(db, user_id):
         row = c.execute(
             """SELECT COALESCE(SUM(DurationSeconds),0) AS seconds,
                       COALESCE(SUM(PagesRead),0) AS pages,
+                      COALESCE(SUM(CASE WHEN DurationSeconds>0 THEN PagesRead ELSE 0 END),0) AS timed_pages,
                       COUNT(*) AS sessions
                FROM ReadingSessions WHERE UserID=?""", (user_id,)
         ).fetchone()
@@ -53,7 +54,8 @@ def user_metrics(db, user_id):
     seconds = int(row["seconds"] or 0)
     pages = int(row["pages"] or 0)
     hours = seconds / 3600.0
-    speed = (pages / hours) if hours > 0 else 0.0
+    timed_pages = int(row["timed_pages"] or 0)
+    speed = (timed_pages / hours) if hours > 0 else 0.0
     quiz_avg = float(first_quiz or 0)
     duration_points = min(hours / 40.0, 1.0) * 15.0
     consistency_points = min(active_days / 20.0, 1.0) * 10.0
