@@ -3,6 +3,7 @@
 """Operational pages for HomeLib. Python 3.8 / PyQt5 compatible."""
 import csv
 import shutil
+import uuid
 from pathlib import Path
 from datetime import datetime
 from PyQt5.QtCore import Qt, QTimer
@@ -68,6 +69,35 @@ class EditDialog(QDialog):
             return w
         if kind == "memo":
             w = QTextEdit(); w.setMaximumHeight(100); w.setPlainText(val(v)); return w
+        if kind == "cover":
+            w = QWidget()
+            row = QHBoxLayout(w)
+            row.setContentsMargins(0, 0, 0, 0)
+            path_edit = QLineEdit(val(v))
+            path_edit.setPlaceholderText("مسیر فایل تصویر جلد در ویندوز")
+            path_edit.setReadOnly(True)
+            browse = QPushButton("انتخاب تصویر...")
+            def choose_cover():
+                source, _ = QFileDialog.getOpenFileName(
+                    w, "انتخاب تصویر جلد کتاب", "",
+                    "تصاویر (*.jpg *.jpeg *.png *.bmp *.gif)"
+                )
+                if not source:
+                    return
+                try:
+                    cover_dir = Path(self.db.db_path).parent / "Covers"
+                    cover_dir.mkdir(parents=True, exist_ok=True)
+                    src = Path(source)
+                    destination = cover_dir / (uuid.uuid4().hex + src.suffix.lower())
+                    shutil.copy2(str(src), str(destination))
+                    path_edit.setText(str(destination))
+                except Exception as exc:
+                    QMessageBox.critical(w, "خطا در کپی تصویر", str(exc))
+            browse.clicked.connect(choose_cover)
+            row.addWidget(path_edit, 1)
+            row.addWidget(browse)
+            w.path_edit = path_edit
+            return w
         if kind == "int":
             w = QSpinBox(); w.setRange(0, 999999999); w.setValue(int(v or 0)); return w
         if kind == "float":
@@ -84,6 +114,7 @@ class EditDialog(QDialog):
             if kind in ("fk", "choice"): x = w.currentData()
             elif kind == "bool": x = int(w.isChecked())
             elif kind == "memo": x = w.toPlainText().strip() or None
+            elif kind == "cover": x = w.path_edit.text().strip() or None
             elif kind in ("int","float"): x = w.value()
             else:
                 x = w.text().strip() or None
@@ -195,12 +226,43 @@ class BooksPage(CrudPage):
             ("PublicationYear","سال انتشار","int"),("Edition","نوبت چاپ","text"),("PageCount","تعداد صفحات","int"),
             ("Language","زبان","text"),("CategoryID","دسته‌بندی","fk",False,"Categories","CategoryID","CategoryName"),
             ("ShelfID","قفسه","fk",False,"Shelves","ShelfID","ShelfName"),
-            ("PurchaseDate","تاریخ خرید","date"),("PurchasePrice","قیمت","float"),("CoverPath","مسیر جلد","text"),
+            ("PurchaseDate","تاریخ خرید","date"),("PurchasePrice","قیمت","float"),("CoverPath","تصویر جلد","cover"),
             ("Description","توضیحات","memo"),("Status","وضعیت","choice",False,[("موجود","available"),("امانت‌رفته","loaned")])]
         super().__init__(db,"مدیریت کتاب‌ها","Books","BookID",specs,[("Title","عنوان"),("ISBN","شابک"),("PublicationYear","سال"),("Language","زبان"),("Status","وضعیت")])
+        self.grid.doubleClicked.disconnect()
+        self.grid.doubleClicked.connect(self.show_details)
         b=QPushButton("مدیریت نویسندگان/مترجمان کتاب انتخاب‌شده")
         b.clicked.connect(self.manage_authors)
         self.layout().insertWidget(2,b)
+
+    def show_details(self, index=None):
+        bid = self.selected()
+        if bid is None:
+            return
+        book = self.fetch(bid)
+        if not book:
+            return
+        with self.db.session() as c:
+            people = c.execute(
+                "SELECT a.FullName, ba.Role FROM BookAuthors ba "
+                "JOIN Authors a ON a.AuthorID=ba.AuthorID WHERE ba.BookID=? "
+                "ORDER BY CASE ba.Role WHEN 'author' THEN 0 ELSE 1 END, a.FullName",
+                (bid,)
+            ).fetchall()
+            pub = c.execute(
+                "SELECT PublisherName FROM Publishers WHERE PublisherID=?",
+                (book.get("PublisherID"),)
+            ).fetchone() if book.get("PublisherID") else None
+        authors = "، ".join(
+            (("مترجم: " if r["Role"] == "translator" else "نویسنده: ") + r["FullName"])
+            for r in people
+        )
+        from ui.book_details import BookDetailsDialog
+        dialog = BookDetailsDialog(
+            book, authors, pub["PublisherName"] if pub else "",
+            Path(self.db.db_path).parent / "SpeechCache", self
+        )
+        dialog.exec_()
 
     def manage_authors(self):
         bid=self.selected()
