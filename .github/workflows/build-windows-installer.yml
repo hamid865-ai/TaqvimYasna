@@ -142,12 +142,15 @@ jobs:
       - name: Publish HomeLib release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: homelib-windows-v1.5.0
-          name: خانه کتاب | HomeLib 1.5.0
+          tag_name: homelib-windows-v1.5.1
+          name: خانه کتاب | HomeLib 1.5.1
           prerelease: false
           files: installer/HomeLib_Setup.exe
           body: |
-            نسخه نصب ویندوز «خانه کتاب | HomeLib» (1.5.0).
+            نسخه نصب ویندوز «خانه کتاب | HomeLib» (1.5.1).
+            - اصلاح کنتراست عنوان کادرها و فرم‌های ثبت/مدیریت کتاب در تم‌های تیره
+            - پس‌زمینه تصویری متناسب با هر سه پوسته در صفحات برنامه
+            - کارت‌ها، کادرها، ورودی‌ها و دکمه‌های خواناتر و گرافیکی‌تر
             - سه پوسته قابل انتخاب: سرمه‌ای و طلایی، روشن و کتابخانه جادویی
             - انتخاب تصویر جلد از پوشه‌های ویندوز و کپی امن در پوشه Covers
             - نمایش فرم جزئیات کتاب با جلد، مشخصات و خلاصه با دابل‌کلیک
