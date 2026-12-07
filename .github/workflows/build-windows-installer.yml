@@ -61,6 +61,12 @@ jobs:
           if (!(Test-Path (Join-Path $env:GITHUB_WORKSPACE "dist\HomeLib\database\schema.sql"))) {
             throw "database/schema.sql was not packaged."
           }
+      - name: Compile and smoke-test database migrations
+        shell: pwsh
+        run: |
+          python -m compileall -q $env:APP_SOURCE
+          $env:PYTHONPATH = $env:APP_SOURCE
+          python -c "import tempfile; from pathlib import Path; from database.database import Database; from auth import AuthService; t=tempfile.TemporaryDirectory(); d=Database(Path(t.name)/'test.db',Path('$env:APP_SOURCE')/'database'/'schema.sql'); a=AuthService(d); u=a.create_user('testuser','Test User','secret123','admin'); assert a.authenticate('testuser','secret123') is not None; assert a.authenticate('testuser','wrong') is None; assert 'UserID' in d._columns(d.connect(),'ReadingSessions'); print('HomeLib database/auth smoke test passed')"
       - name: Install Inno Setup
         run: choco install innosetup --yes --no-progress
       - name: Build installer
@@ -82,12 +88,12 @@ jobs:
       - name: Publish HomeLib release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: homelib-windows-v1.3.0
-          name: خانه کتاب | HomeLib 1.3.0
+          tag_name: homelib-windows-v1.3.1
+          name: خانه کتاب | HomeLib 1.3.1
           prerelease: false
           files: installer/HomeLib_Setup.exe
           body: |
-            نسخه نصب ویندوز «خانه کتاب | HomeLib» (1.3.0).\n            - ورود و مدیریت حساب‌های کاربری مستقل\n            - ذخیره امن گذرواژه‌ها\n            - آماده‌سازی ساختار آمار مطالعه و آزمون‌های اختصاصی
+            نسخه نصب ویندوز «خانه کتاب | HomeLib» (1.3.1).\n            - ورود و مدیریت حساب‌های کاربری مستقل\n            - ذخیره امن گذرواژه‌ها\n            - آماده‌سازی ساختار آمار مطالعه و آزمون‌های اختصاصی
             - بسته‌بندی database/schema.sql
             - آیکون اختصاصی سرمه‌ای و طلایی
             - نصب کاربرمحور بدون Administrator
