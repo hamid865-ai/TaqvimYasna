@@ -413,7 +413,7 @@ class ReadingPage(QWidget):
 
 
 def build_pages(db, db_path, current_user=None):
-    from ui.reading_features import StudyPage, StatisticsPage
+    from ui.reading_features import StudyPage, StatisticsPage, BookRoulettePage
     return [
         ("مدیریت کتاب‌ها",BooksPage(db)),
         ("نویسندگان و مترجمان",CrudPage(db,"نویسندگان و مترجمان","Authors","AuthorID",[("FullName","نام کامل","text",True),("Biography","زندگی‌نامه / توضیحات","memo")],[("FullName","نام"),("Biography","توضیحات")])),
@@ -422,6 +422,7 @@ def build_pages(db, db_path, current_user=None):
         ("امانت کتاب",LoansPage(db)),
         ("مدیریت مطالعه",StudyPage(db,current_user)),
         ("آمار و رتبه‌بندی",StatisticsPage(db,current_user)),
+        ("قرعه‌کشی کتاب",BookRoulettePage(db,current_user)),
         ("جستجوی پیشرفته",SearchPage(db)),
         ("گزارش‌ها",ReportsPage(db)),
         ("یادآوری‌ها",RemindersPage(db)),
