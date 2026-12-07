@@ -1,3 +1,4 @@
 # Windows 7 SP1 x64 baseline: use Python 3.8.10 x64
 PyQt5==5.15.2
 PyQt5-Qt5==5.15.2
+pypdf==3.17.4
