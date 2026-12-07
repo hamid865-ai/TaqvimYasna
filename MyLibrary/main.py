@@ -1,10 +1,13 @@
 import sys
 import shutil
 from pathlib import Path
-from PyQt5.QtWidgets import QApplication
+from PyQt5.QtWidgets import QApplication, QMessageBox
 from PyQt5.QtGui import QIcon
+from PyQt5.QtCore import QTimer
 from config import APP_NAME, DATA_DIR, DB_PATH, SCHEMA_PATH, INITIAL_DB_PATH, ICON_PATH, LEGACY_DATA_DIR
 from database.database import Database
+from auth import AuthService
+from ui.auth_dialog import FirstAdminDialog, LoginDialog
 from ui.main_window import MainWindow
 
 STYLESHEET = """
@@ -56,8 +59,44 @@ def main():
     app.setLayoutDirection(2)
     app.setStyleSheet(STYLESHEET)
     database = Database(DB_PATH, SCHEMA_PATH)
-    window = MainWindow(database, DB_PATH)
-    window.show()
+    auth = AuthService(database)
+
+    state = {"window": None}
+
+    def open_login():
+        if auth.user_count() == 0:
+            setup = FirstAdminDialog()
+            if setup.exec_() != setup.Accepted:
+                app.quit()
+                return
+            try:
+                first_user = auth.create_user(
+                    setup.username.text(), setup.display_name.text(),
+                    setup.password.text(), "admin"
+                )
+                auth.claim_legacy_records(first_user["UserID"])
+            except Exception as exc:
+                QMessageBox.critical(None, "راه‌اندازی ناموفق", str(exc))
+                app.quit()
+                return
+
+        login = LoginDialog(auth)
+        if login.exec_() != login.Accepted:
+            app.quit()
+            return
+        window = MainWindow(database, DB_PATH, login.user, auth)
+        state["window"] = window
+        window.logoutRequested.connect(lambda: switch_user(window))
+        window.exitRequested.connect(app.quit)
+        window.show()
+
+    def switch_user(old_window):
+        old_window.close()
+        state["window"] = None
+        QTimer.singleShot(0, open_login)
+
+    app.setQuitOnLastWindowClosed(False)
+    open_login()
     sys.exit(app.exec_())
 
 
