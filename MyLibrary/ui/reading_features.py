@@ -67,7 +67,10 @@ def user_metrics(db, user_id):
     return {
         "seconds": seconds, "pages": pages, "sessions": int(row["sessions"] or 0),
         "completed": int(completed), "active_days": int(active_days),
-        "speed": speed, "quiz_avg": quiz_avg, "score": min(score, 100.0)
+        "speed": speed, "quiz_avg": quiz_avg, "score": min(score, 100.0),
+        "duration_points": duration_points, "consistency_points": consistency_points,
+        "speed_points": speed_points, "books_points": books_points,
+        "quiz_points": quiz_points
     }
 
 
@@ -958,10 +961,13 @@ class StatisticsPage(QWidget):
             "کتاب‌های تمام‌شده: %d\n"
             "روزهای مطالعه در ۳۰ روز اخیر: %d\n"
             "میانگین آزمون نخست: %.1f از ۱۰۰\n"
+            "امتیازها: آزمون %.1f/۳۵ | زمان و استمرار %.1f/۲۵ | سرعت %.1f/۱۵ | کتاب‌ها %.1f/۲۵\n"
             "جلسات مطالعه: %d"
             % (round(metrics["seconds"] / 3600.0, 1), metrics["pages"],
                metrics["speed"], metrics["completed"], metrics["active_days"],
-               metrics["quiz_avg"], metrics["sessions"])
+               metrics["quiz_avg"], metrics["quiz_points"],
+               metrics["duration_points"] + metrics["consistency_points"],
+               metrics["speed_points"], metrics["books_points"], metrics["sessions"])
         )
         today = date.today()
         start = today - timedelta(days=6)
