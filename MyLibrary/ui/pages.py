@@ -412,14 +412,16 @@ class ReadingPage(QWidget):
         root.addWidget(tabs)
 
 
-def build_pages(db, db_path):
+def build_pages(db, db_path, current_user=None):
+    from ui.reading_features import StudyPage, StatisticsPage
     return [
         ("مدیریت کتاب‌ها",BooksPage(db)),
         ("نویسندگان و مترجمان",CrudPage(db,"نویسندگان و مترجمان","Authors","AuthorID",[("FullName","نام کامل","text",True),("Biography","زندگی‌نامه / توضیحات","memo")],[("FullName","نام"),("Biography","توضیحات")])),
         ("دسته‌بندی و قفسه‌ها",CatalogPage(db)),
         ("اشخاص",CrudPage(db,"اشخاص","Persons","PersonID",[("FullName","نام کامل","text",True),("Phone","تلفن","text"),("Email","ایمیل","text"),("Notes","یادداشت","memo"),("IsActive","فعال","bool")],[("FullName","نام"),("Phone","تلفن"),("Email","ایمیل"),("IsActive","فعال")])),
         ("امانت کتاب",LoansPage(db)),
-        ("مدیریت مطالعه",ReadingPage(db)),
+        ("مدیریت مطالعه",StudyPage(db,current_user)),
+        ("آمار و رتبه‌بندی",StatisticsPage(db,current_user)),
         ("جستجوی پیشرفته",SearchPage(db)),
         ("گزارش‌ها",ReportsPage(db)),
         ("یادآوری‌ها",RemindersPage(db)),
