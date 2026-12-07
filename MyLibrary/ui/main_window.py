@@ -128,11 +128,12 @@ class MainWindow(QMainWindow):
                 pass
 
     def closeEvent(self, event):
-        answer = QMessageBox.question(self, "خروج", "از برنامه خارج می‌شوید؟",
-                                      QMessageBox.Yes | QMessageBox.No, QMessageBox.No)
         if getattr(self, "allow_logout_close", False):
             event.accept()
-        elif answer == QMessageBox.Yes:
+            return
+        answer = QMessageBox.question(self, "خروج", "از برنامه خارج می‌شوید؟",
+                                      QMessageBox.Yes | QMessageBox.No, QMessageBox.No)
+        if answer == QMessageBox.Yes:
             event.accept()
             self.exitRequested.emit()
         else:
