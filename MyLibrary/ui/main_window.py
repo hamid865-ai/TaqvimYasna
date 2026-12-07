@@ -74,7 +74,7 @@ class MainWindow(QMainWindow):
 
         switch_button = QPushButton("تغییر کاربر")
         switch_button.setObjectName("navButton")
-        switch_button.clicked.connect(self.logoutRequested.emit)
+        switch_button.clicked.connect(self.request_logout)
         side.addWidget(switch_button)
 
         version = QLabel("HomeLib | نسخه ۱.۳.۱")
@@ -104,6 +104,19 @@ class MainWindow(QMainWindow):
             QCheckBox { color:#17334b; }
         """)
 
+    def has_active_reading_session(self):
+        for title, page in self.pages:
+            if getattr(page, "started_at", None) is not None:
+                return True
+        return False
+
+    def request_logout(self):
+        if self.has_active_reading_session():
+            QMessageBox.warning(self, "جلسه مطالعه فعال",
+                                "ابتدا جلسه مطالعه را پایان دهید و ذخیره کنید؛ سپس می‌توانید کاربر را تغییر دهید.")
+            return
+        self.logoutRequested.emit()
+
     def manage_users(self):
         if self.current_user["Role"] != "admin":
             QMessageBox.warning(self, "دسترسی", "فقط مدیر سیستم می‌تواند حساب‌ها را مدیریت کند.")
@@ -128,6 +141,11 @@ class MainWindow(QMainWindow):
                 pass
 
     def closeEvent(self, event):
+        if self.has_active_reading_session():
+            QMessageBox.warning(self, "جلسه مطالعه فعال",
+                                "برای جلوگیری از ازدست‌رفتن زمان مطالعه، ابتدا جلسه را پایان دهید و ذخیره کنید.")
+            event.ignore()
+            return
         if getattr(self, "allow_logout_close", False):
             event.accept()
             return
