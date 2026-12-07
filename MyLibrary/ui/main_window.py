@@ -77,7 +77,7 @@ class MainWindow(QMainWindow):
         switch_button.clicked.connect(self.logoutRequested.emit)
         side.addWidget(switch_button)
 
-        version = QLabel("HomeLib | نسخه ۱.۳.۰")
+        version = QLabel("HomeLib | نسخه ۱.۳.۱")
         version.setObjectName("versionLabel")
         version.setAlignment(Qt.AlignCenter)
         side.addWidget(version)
