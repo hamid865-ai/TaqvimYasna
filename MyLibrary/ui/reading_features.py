@@ -801,6 +801,30 @@ class BookRoulettePage(QWidget):
         self.status = QLabel("کتاب‌های امانت‌رفته در قرعه‌کشی شرکت داده نمی‌شوند.")
         self.status.setWordWrap(True)
         root.addWidget(self.status)
+        list_title = QLabel("فهرست کتاب‌های انتخاب‌شده من")
+        list_title.setObjectName("pageTitle")
+        root.addWidget(list_title)
+        self.selected_grid = QTableWidget(0, 3)
+        self.selected_grid.setHorizontalHeaderLabels(["عنوان کتاب", "تاریخ انتخاب", "وضعیت"])
+        self.selected_grid.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
+        self.selected_grid.setEditTriggers(QTableWidget.NoEditTriggers)
+        self.selected_grid.setMaximumHeight(190)
+        root.addWidget(self.selected_grid)
+        self.refresh_selections()
+
+    def refresh_selections(self):
+        with self.db.session() as c:
+            rows = c.execute(
+                """SELECT b.Title,s.SelectedAt,s.Status FROM BookSelections s
+                   JOIN Books b ON b.BookID=s.BookID WHERE s.UserID=?
+                   AND s.Status IN ('selected','completed') ORDER BY s.SelectedAt DESC""",
+                (self.user["UserID"],)
+            ).fetchall()
+        self.selected_grid.setRowCount(len(rows))
+        for i, row in enumerate(rows):
+            status = "تمام‌شده" if row["Status"] == "completed" else "در فهرست مطالعه"
+            for j, value in enumerate([row["Title"], row["SelectedAt"], status]):
+                self.selected_grid.setItem(i, j, QTableWidgetItem(str(value)))
 
     def draw(self):
         with self.db.session() as c:
@@ -859,6 +883,7 @@ class BookRoulettePage(QWidget):
         self.details.setText("این کتاب دیگر در قرعه‌کشی‌های بعدی شما نمایش داده نمی‌شود.")
         self.accept_button.setEnabled(False)
         self.reject_button.setEnabled(False)
+        self.refresh_selections()
 
     def reject_book(self):
         if not self.current_book:
