@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 """Per-user reading timer, quizzes, statistics and ranking for HomeLib."""
 import random
+import re
 import shutil
 import zipfile
 from pathlib import Path
@@ -136,6 +137,86 @@ def import_book_text(db, book_id, file_path):
              text, len(text), datetime.now().isoformat(timespec="seconds"))
         )
     return len(text), str(target)
+
+
+
+
+PERSIAN_STOP_WORDS = set((
+    "برای", "این", "آنها", "آنچه", "همه", "بسیار", "بوده", "بودند",
+    "است", "هست", "هستم", "هستند", "شد", "شده", "شوند", "شود",
+    "کرد", "کرده", "کنند", "کند", "می", "از", "به", "در", "با",
+    "را", "که", "و", "یا", "اما", "اگر", "تا", "بر", "پس",
+    "یک", "دو", "سه", "من", "تو", "او", "ما", "شما", "وی",
+    "های", "هایی", "تر", "ترین", "هم", "نیز", "نه", "هر",
+    "چه", "چون", "همان", "چنین", "همین", "آن", "اینها"
+))
+
+
+def generate_text_quiz(db, book_id):
+    """Create ten grounded cloze questions using words from the imported book text."""
+    with db.session() as c:
+        source = c.execute(
+            "SELECT TextContent FROM BookTexts WHERE BookID=?", (book_id,)
+        ).fetchone()
+        if not source:
+            raise ValueError("ابتدا فایل متن کتاب را وارد کنید.")
+        existing_words = c.execute(
+            "SELECT QuestionID FROM QuizQuestions WHERE BookID=? AND IsActive=1",
+            (book_id,)
+        ).fetchall()
+    text = source["TextContent"]
+    sentences = [s.strip() for s in re.split(r"[.!؟؛\\n]+", text) if s.strip()]
+    vocabulary = set()
+    for sentence in sentences:
+        for word in re.findall(r"[\\w‌]+", sentence, re.UNICODE):
+            clean = word.strip()
+            if len(clean) >= 4 and clean not in PERSIAN_STOP_WORDS and not clean.isdigit():
+                vocabulary.add(clean)
+    vocabulary = list(vocabulary)
+    if len(vocabulary) < 14:
+        raise ValueError("متن واردشده برای ساخت آزمون خودکار کافی نیست.")
+    candidates = []
+    used_targets = set()
+    for sentence in sentences:
+        words = re.findall(r"[\\w‌]+", sentence, re.UNICODE)
+        eligible = [w for w in words if len(w) >= 4 and
+                    w not in PERSIAN_STOP_WORDS and not w.isdigit() and
+                    w not in used_targets]
+        if len(words) < 7 or not eligible:
+            continue
+        target = random.choice(eligible)
+        used_targets.add(target)
+        distractors = [w for w in vocabulary if w != target and
+                       abs(len(w) - len(target)) <= 3 and w not in words]
+        if len(distractors) < 3:
+            distractors = [w for w in vocabulary if w != target and w not in words]
+        if len(distractors) < 3:
+            continue
+        choices = random.sample(distractors, 3) + [target]
+        random.shuffle(choices)
+        masked = re.sub(re.escape(target), "□□□□", sentence, count=1)
+        if len(masked) > 280:
+            masked = masked[:277] + "..."
+        candidates.append((
+            "در جمله زیر، کدام واژه جای خالی را پر می‌کند؟\\n" + masked,
+            choices, "ABCD"[choices.index(target)]
+        ))
+        if len(candidates) == 10:
+            break
+    if len(candidates) < 10:
+        raise ValueError("از متن این کتاب فقط %d سؤال مناسب ساخته شد؛ متن کامل‌تری وارد کنید." % len(candidates))
+    with db.session() as c:
+        c.execute("UPDATE QuizQuestions SET IsActive=0 WHERE BookID=?", (book_id,))
+        c.executemany(
+            """INSERT INTO QuizQuestions
+               (BookID,QuestionText,OptionA,OptionB,OptionC,OptionD,
+                CorrectOption,Explanation,IsActive)
+               VALUES(?,?,?,?,?,?,?, ?,1)""",
+            [(book_id, question, choices[0], choices[1], choices[2], choices[3],
+              correct, "پاسخ درست همان واژه‌ای است که در جمله متن واردشده آمده است.")
+             for question, choices, correct in candidates]
+        )
+    return len(candidates)
 
 
 class BarChart(QWidget):
@@ -404,10 +485,13 @@ class StudyPage(QWidget):
         actions = QHBoxLayout()
         self.import_text_button = QPushButton("واردکردن متن کتاب")
         self.view_text_button = QPushButton("نمایش متن واردشده")
+        self.generate_button = QPushButton("ساخت خودکار ۱۰ سؤال")
+        self.generate_button.clicked.connect(self.generate_questions)
         self.import_text_button.clicked.connect(self.import_text)
         self.view_text_button.clicked.connect(self.view_text)
         actions.addWidget(self.import_text_button)
         actions.addWidget(self.view_text_button)
+        actions.addWidget(self.generate_button)
         complete = QPushButton("اتمام مطالعه این کتاب")
         quiz = QPushButton("شرکت در آزمون کتاب")
         questions = QPushButton("ثبت / جایگزینی ۱۰ سؤال آزمون")
@@ -560,6 +644,20 @@ class StudyPage(QWidget):
                                     "متن کتاب استخراج و برای استفاده در آزمون ذخیره شد.\nتعداد نویسه‌ها: %s" % format(count, ","))
         except Exception as exc:
             QMessageBox.critical(self, "خطا در واردکردن متن", str(exc))
+
+    def generate_questions(self):
+        book_id = self.book.currentData()
+        if book_id is None:
+            return
+        try:
+            count = generate_text_quiz(self.db, book_id)
+            QMessageBox.information(
+                self, "آزمون ساخته شد",
+                "%d سؤال چهارگزینه‌ای از متن واردشده ساخته شد.\\n"
+                "این نسخه سؤال‌های جای‌خالی و بازیابی واژه را به‌صورت آفلاین تولید می‌کند؛ برای آزمون مفهومی، سؤال‌های دستی را ثبت کنید." % count
+            )
+        except Exception as exc:
+            QMessageBox.warning(self, "ساخت آزمون", str(exc))
 
     def view_text(self):
         book_id = self.book.currentData()
