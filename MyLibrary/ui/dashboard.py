@@ -11,6 +11,7 @@ from PyQt5.QtWidgets import (
 )
 
 from config import BACKGROUND_PATH
+from ui.theme_manager import get_theme, dashboard_stylesheet, background_for_theme
 from modules.music_player import MusicPlayer
 from modules.quote_manager import QuoteManager
 
@@ -59,6 +60,11 @@ class AnalogClock(QWidget):
 
         self.setMinimumSize(125, 125)
         self.setMaximumSize(175, 175)
+        self.theme_id = "classic"
+
+    def apply_theme(self, theme_id):
+        self.theme_id = theme_id
+        self.update()
 
     def paintEvent(self, event):
 
@@ -66,6 +72,7 @@ class AnalogClock(QWidget):
 
         painter = QPainter(self)
         painter.setRenderHint(QPainter.Antialiasing)
+        theme = get_theme(self.theme_id)
 
         painter.translate(
             self.width() / 2,
@@ -75,9 +82,9 @@ class AnalogClock(QWidget):
         painter.scale(side / 200.0, side / 200.0)
 
         # صفحه ساعت
-        painter.setBrush(QColor("#08243D"))
+        painter.setBrush(QColor(theme["window"]))
         painter.setPen(
-            QPen(QColor("#DDB65F"), 5)
+            QPen(QColor(theme["accent"]), 5)
         )
 
         painter.drawEllipse(
@@ -94,19 +101,19 @@ class AnalogClock(QWidget):
 
             if i % 5 == 0:
                 painter.setPen(
-                    QPen(QColor("#E8C56F"), 3)
+                    QPen(QColor(theme["accent_text"]), 3)
                 )
                 painter.drawLine(0, -82, 0, -91)
             else:
                 painter.setPen(
-                    QPen(QColor("#A9B6C2"), 1)
+                    QPen(QColor(theme["muted"]), 1)
                 )
                 painter.drawLine(0, -87, 0, -91)
 
             painter.restore()
 
         # اعداد ساعت
-        painter.setPen(QColor("#F2D58E"))
+        painter.setPen(QColor(theme["accent_text"]))
         painter.setFont(QFont("Tahoma", 12, QFont.Bold))
 
         for number in range(1, 13):
@@ -134,7 +141,7 @@ class AnalogClock(QWidget):
         painter.rotate(hour * 30)
 
         painter.setPen(
-            QPen(QColor("#F0D18A"), 7,
+            QPen(QColor(theme["accent_text"]), 7,
                  Qt.SolidLine, Qt.RoundCap)
         )
         painter.drawLine(0, 8, 0, -48)
@@ -156,14 +163,14 @@ class AnalogClock(QWidget):
         painter.rotate(second * 6)
 
         painter.setPen(
-            QPen(QColor("#E7B84F"), 1.5,
+            QPen(QColor(theme["accent"]), 1.5,
                  Qt.SolidLine, Qt.RoundCap)
         )
         painter.drawLine(0, 15, 0, -78)
         painter.restore()
 
         # مرکز ساعت
-        painter.setBrush(QColor("#E6BD63"))
+        painter.setBrush(QColor(theme["accent"]))
         painter.setPen(Qt.NoPen)
         painter.drawEllipse(
             QPointF(0, 0), 6, 6
@@ -215,6 +222,7 @@ class Dashboard(QWidget):
         super().__init__(parent)
 
         self.db = database
+        self.theme_id = "classic"
 
         self.quote_manager = QuoteManager(database)
 
@@ -268,6 +276,16 @@ class Dashboard(QWidget):
             )
 
         painter.end()
+
+    def apply_theme(self, theme_id):
+        """Switch dashboard artwork and component colors."""
+        self.theme_id = theme_id
+        self.background_pixmap = QPixmap(str(background_for_theme(theme_id)))
+        if self.background_pixmap.isNull() and theme_id == "classic":
+            self.background_pixmap = QPixmap(str(BACKGROUND_PATH))
+        self.analog_clock.apply_theme(theme_id)
+        self.setStyleSheet(dashboard_stylesheet(theme_id))
+        self.update()
 
     # --------------------------------------------------
     # ساخت رابط کاربری
@@ -450,101 +468,8 @@ class Dashboard(QWidget):
         # ظاهر داشبورد
         # ----------------------------------------------
 
-        self.setStyleSheet("""
+        self.apply_theme("classic")
 
-            QWidget#dashboard {
-                background: transparent;
-            }
-
-            QFrame#datePanel {
-                background-color: rgba(5, 29, 51, 220);
-                border: 2px solid #D9AD4F;
-                border-radius: 17px;
-            }
-
-            QLabel#dateText {
-                color: #FFFFFF;
-                font-size: 13px;
-                font-weight: bold;
-            }
-
-            QLabel#digitalTime {
-                color: #F0C66B;
-                font-size: 25px;
-                font-weight: bold;
-            }
-
-            QLabel#welcomeTitle {
-                color: #F2C76A;
-                font-size: 27px;
-                font-weight: bold;
-            }
-
-            QLabel#brandLabel {
-                color: #F3D28A;
-                font-size: 17px;
-                font-weight: bold;
-            }
-
-            QLabel#welcomeSubtitle {
-                color: #FFFFFF;
-                font-size: 12px;
-            }
-
-            QFrame#statCard {
-                background-color: rgba(5, 31, 54, 225);
-                border: 2px solid #C99A42;
-                border-radius: 17px;
-            }
-
-            QLabel#statIcon {
-                color: #F2C76A;
-                font-size: 25px;
-                font-weight: bold;
-            }
-
-            QLabel#statValue {
-                color: #FFFFFF;
-                font-size: 27px;
-                font-weight: bold;
-            }
-
-            QLabel#statTitle {
-                color: #FFFFFF;
-                font-size: 12px;
-                font-weight: bold;
-            }
-
-            QFrame#quoteCard {
-                background-color: rgba(5, 29, 51, 225);
-                border: 2px solid #D5A64A;
-                border-radius: 20px;
-            }
-
-            QLabel#sectionHeading {
-                color: #F2C76A;
-                font-size: 16px;
-                font-weight: bold;
-            }
-
-            QLabel#quoteText {
-                color: #FFFFFF;
-                font-size: 19px;
-                font-weight: bold;
-            }
-
-            QLabel#quoteAuthor {
-                color: #F2C76A;
-                font-size: 12px;
-            }
-
-            QLabel#footerText {
-                color: #F2C76A;
-                font-size: 12px;
-                font-weight: bold;
-            }
-
-        """)
 
     # --------------------------------------------------
     # به روزرسانی ساعت و تاریخ
