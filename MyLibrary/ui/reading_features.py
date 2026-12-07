@@ -902,6 +902,9 @@ class BookRoulettePage(QWidget):
         self.accept_button.setEnabled(False)
         self.reject_button.setEnabled(False)
 
+    def refresh(self):
+        self.refresh_selections()
+
 
 class StatisticsPage(QWidget):
     def __init__(self, db, user):
