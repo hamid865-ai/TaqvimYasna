@@ -529,6 +529,8 @@ class StudyPage(QWidget):
             QMessageBox.warning(self, "زمان‌سنج فعال", "ابتدا جلسه مطالعه را پایان دهید و ذخیره کنید.")
             return
         with self.db.session() as c:
+            c.execute("UPDATE BookSelections SET Status='completed' WHERE UserID=? AND BookID=? AND Status='selected'",
+                      (self.user["UserID"], book_id))
             c.execute(
                 """INSERT INTO UserBookProgress(UserID,BookID,Status,StartedAt,CompletedAt)
                    VALUES(?,?,'completed',?,?)
@@ -619,6 +621,121 @@ class StudyPage(QWidget):
 
     def refresh(self):
         self.refresh_books()
+
+
+class BookRoulettePage(QWidget):
+    def __init__(self, db, user):
+        super().__init__()
+        self.db, self.user = db, user
+        self.current_book = None
+        self.setLayoutDirection(Qt.RightToLeft)
+        root = QVBoxLayout(self)
+        title = QLabel("قرعه‌کشی کتاب")
+        title.setObjectName("pageTitle")
+        root.addWidget(title)
+        intro = QLabel("از میان کتاب‌های موجود و کتاب‌هایی که قبلاً برای مطالعه انتخاب نکرده‌اید، یک کتاب به‌صورت تصادفی انتخاب کنید.")
+        intro.setWordWrap(True)
+        root.addWidget(intro)
+        self.book_title = QLabel("برای شروع، دکمه انتخاب تصادفی را بزنید.")
+        self.book_title.setAlignment(Qt.AlignCenter)
+        self.book_title.setWordWrap(True)
+        self.book_title.setStyleSheet("font-size:22pt;font-weight:bold;color:#f0cf7a;background:#173b58;border-radius:12px;padding:28px;")
+        root.addWidget(self.book_title, 1)
+        self.details = QLabel("")
+        self.details.setWordWrap(True)
+        self.details.setAlignment(Qt.AlignCenter)
+        root.addWidget(self.details)
+        buttons = QHBoxLayout()
+        self.draw_button = QPushButton("انتخاب تصادفی کتاب")
+        self.accept_button = QPushButton("قبول؛ اضافه به فهرست مطالعه")
+        self.reject_button = QPushButton("رد کردن")
+        self.accept_button.setEnabled(False)
+        self.reject_button.setEnabled(False)
+        self.draw_button.clicked.connect(self.draw)
+        self.accept_button.clicked.connect(self.accept_book)
+        self.reject_button.clicked.connect(self.reject_book)
+        buttons.addWidget(self.draw_button)
+        buttons.addWidget(self.accept_button)
+        buttons.addWidget(self.reject_button)
+        root.addLayout(buttons)
+        self.status = QLabel("کتاب‌های امانت‌رفته در قرعه‌کشی شرکت داده نمی‌شوند.")
+        self.status.setWordWrap(True)
+        root.addWidget(self.status)
+
+    def draw(self):
+        with self.db.session() as c:
+            row = c.execute(
+                """SELECT b.BookID,b.Title,b.PageCount,b.PublicationYear,
+                          COALESCE(p.PublisherName,'') AS Publisher,
+                          COALESCE((SELECT group_concat(a.FullName, '، ')
+                            FROM BookAuthors ba JOIN Authors a ON a.AuthorID=ba.AuthorID
+                            WHERE ba.BookID=b.BookID AND ba.Role='author'),'') AS Authors
+                   FROM Books b LEFT JOIN Publishers p ON p.PublisherID=b.PublisherID
+                   WHERE b.Status<>'loaned'
+                     AND NOT EXISTS(SELECT 1 FROM Loans l
+                                    WHERE l.BookID=b.BookID AND l.ReturnDate IS NULL)
+                     AND NOT EXISTS(SELECT 1 FROM BookSelections s
+                                    WHERE s.UserID=? AND s.BookID=b.BookID
+                                      AND s.Status IN ('selected','completed'))
+                   ORDER BY RANDOM() LIMIT 1""", (self.user["UserID"],)
+            ).fetchone()
+        if not row:
+            self.current_book = None
+            self.book_title.setText("کتاب واجد شرایطی برای انتخاب باقی نمانده است.")
+            self.details.setText("کتاب‌های انتخاب‌شده قبلی تا زمانی که انتخاب شما لغو نشود، دوباره وارد قرعه‌کشی نمی‌شوند.")
+            self.accept_button.setEnabled(False)
+            self.reject_button.setEnabled(False)
+            return
+        self.current_book = dict(row)
+        self.book_title.setText(row["Title"])
+        info = []
+        if row["Authors"]:
+            info.append("نویسنده: " + row["Authors"])
+        if row["Publisher"]:
+            info.append("ناشر: " + row["Publisher"])
+        if row["PageCount"]:
+            info.append("تعداد صفحات: " + str(row["PageCount"]))
+        if row["PublicationYear"]:
+            info.append("سال انتشار: " + str(row["PublicationYear"]))
+        self.details.setText(" | ".join(info))
+        self.accept_button.setEnabled(True)
+        self.reject_button.setEnabled(True)
+        self.status.setText("اگر قبول کنید، این کتاب از قرعه‌کشی‌های بعدی همین حساب حذف می‌شود.")
+
+    def accept_book(self):
+        if not self.current_book:
+            return
+        with self.db.session() as c:
+            c.execute(
+                """INSERT INTO BookSelections(UserID,BookID,Status)
+                   VALUES(?,?,'selected')
+                   ON CONFLICT(UserID,BookID) DO UPDATE SET
+                   Status='selected',SelectedAt=CURRENT_TIMESTAMP""",
+                (self.user["UserID"], self.current_book["BookID"])
+            )
+        title = self.current_book["Title"]
+        self.current_book = None
+        self.book_title.setText("کتاب «%s» به فهرست انتخاب‌های شما اضافه شد." % title)
+        self.details.setText("این کتاب دیگر در قرعه‌کشی‌های بعدی شما نمایش داده نمی‌شود.")
+        self.accept_button.setEnabled(False)
+        self.reject_button.setEnabled(False)
+
+    def reject_book(self):
+        if not self.current_book:
+            return
+        with self.db.session() as c:
+            c.execute(
+                """INSERT INTO BookSelections(UserID,BookID,Status)
+                   VALUES(?,?,'rejected')
+                   ON CONFLICT(UserID,BookID) DO UPDATE SET
+                   Status='rejected',SelectedAt=CURRENT_TIMESTAMP""",
+                (self.user["UserID"], self.current_book["BookID"])
+            )
+        self.current_book = None
+        self.book_title.setText("این پیشنهاد رد شد.")
+        self.details.setText("کتاب ردشده می‌تواند در قرعه‌کشی بعدی دوباره انتخاب شود.")
+        self.accept_button.setEnabled(False)
+        self.reject_button.setEnabled(False)
 
 
 class StatisticsPage(QWidget):
