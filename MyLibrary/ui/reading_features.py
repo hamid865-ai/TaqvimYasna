@@ -109,7 +109,7 @@ def extract_book_text(file_path):
                 parser = _HtmlTextExtractor()
                 parser.feed(archive.read(name).decode("utf-8", "replace"))
                 pieces.extend(parser.parts)
-        return "\\n".join(pieces)
+        return "\n".join(pieces)
     raise ValueError("فقط فایل‌های PDF، EPUB و TXT پشتیبانی می‌شوند.")
 
 
