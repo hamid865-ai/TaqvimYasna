@@ -1,7 +1,13 @@
 # -*- coding: utf-8 -*-
 """Per-user reading timer, quizzes, statistics and ranking for HomeLib."""
 import random
+import shutil
+import zipfile
+from pathlib import Path
+from html.parser import HTMLParser
 from datetime import datetime, date, timedelta
+from PyQt5.QtWidgets import QFileDialog
+from config import DATA_DIR
 from PyQt5.QtCore import Qt, QTimer, QRectF
 from PyQt5.QtGui import QPainter, QColor, QPen, QFont
 from PyQt5.QtWidgets import (
@@ -60,6 +66,76 @@ def user_metrics(db, user_id):
         "completed": int(completed), "active_days": int(active_days),
         "speed": speed, "quiz_avg": quiz_avg, "score": min(score, 100.0)
     }
+
+
+class _HtmlTextExtractor(HTMLParser):
+    def __init__(self):
+        super().__init__()
+        self.parts = []
+
+    def handle_data(self, data):
+        value = data.strip()
+        if value:
+            self.parts.append(value)
+
+
+def extract_book_text(file_path):
+    path = Path(file_path)
+    suffix = path.suffix.lower()
+    if suffix == ".txt":
+        raw = path.read_bytes()
+        try:
+            return raw.decode("utf-8-sig")
+        except UnicodeDecodeError:
+            return raw.decode("cp1256", "replace")
+    if suffix == ".pdf":
+        try:
+            from pypdf import PdfReader
+        except ImportError:
+            raise ValueError("برای خواندن PDF، کتابخانه pypdf نصب نشده است.")
+        reader = PdfReader(str(path))
+        if reader.is_encrypted:
+            try:
+                reader.decrypt("")
+            except Exception:
+                raise ValueError("این فایل PDF رمزگذاری شده است.")
+        return "\\n".join((page.extract_text() or "") for page in reader.pages)
+    if suffix == ".epub":
+        pieces = []
+        with zipfile.ZipFile(str(path), "r") as archive:
+            names = sorted(n for n in archive.namelist()
+                           if n.lower().endswith((".xhtml", ".html", ".htm")))
+            for name in names:
+                parser = _HtmlTextExtractor()
+                parser.feed(archive.read(name).decode("utf-8", "replace"))
+                pieces.extend(parser.parts)
+        return "\\n".join(pieces)
+    raise ValueError("فقط فایل‌های PDF، EPUB و TXT پشتیبانی می‌شوند.")
+
+
+def import_book_text(db, book_id, file_path):
+    text = extract_book_text(file_path)
+    text = text.strip()
+    if len(text) < 100:
+        raise ValueError("متن قابل استفاده‌ای از فایل استخراج نشد. اگر PDF اسکن‌شده است، فعلاً نیاز به OCR دارد.")
+    if len(text) > 12000000:
+        text = text[:12000000]
+    source = Path(file_path)
+    folder = DATA_DIR / "book_texts"
+    folder.mkdir(parents=True, exist_ok=True)
+    target = folder / ("book_%s_%s%s" % (
+        book_id, datetime.now().strftime("%Y%m%d_%H%M%S"), source.suffix.lower()
+    ))
+    shutil.copy2(str(source), str(target))
+    with db.session() as c:
+        c.execute(
+            """INSERT OR REPLACE INTO BookTexts
+               (BookID,FilePath,SourceFormat,TextContent,CharacterCount,ImportedAt)
+               VALUES(?,?,?,?,?,?)""",
+            (book_id, str(target), source.suffix.lower().lstrip("."),
+             text, len(text), datetime.now().isoformat(timespec="seconds"))
+        )
+    return len(text), str(target)
 
 
 class BarChart(QWidget):
@@ -326,6 +402,12 @@ class StudyPage(QWidget):
         timer_layout.addLayout(buttons)
         root.addWidget(timer_box)
         actions = QHBoxLayout()
+        self.import_text_button = QPushButton("واردکردن متن کتاب")
+        self.view_text_button = QPushButton("نمایش متن واردشده")
+        self.import_text_button.clicked.connect(self.import_text)
+        self.view_text_button.clicked.connect(self.view_text)
+        actions.addWidget(self.import_text_button)
+        actions.addWidget(self.view_text_button)
         complete = QPushButton("اتمام مطالعه این کتاب")
         quiz = QPushButton("شرکت در آزمون کتاب")
         questions = QPushButton("ثبت / جایگزینی ۱۰ سؤال آزمون")
@@ -459,16 +541,66 @@ class StudyPage(QWidget):
                                 "کتاب «%s» به فهرست کتاب‌های تمام‌شده شما اضافه شد." % row["Title"])
         self.take_quiz()
 
+    def import_text(self):
+        book_id = self.book.currentData()
+        if book_id is None:
+            QMessageBox.information(self, "انتخاب کتاب", "ابتدا کتابی را انتخاب کنید.")
+            return
+        path, _ = QFileDialog.getOpenFileName(
+            self, "انتخاب فایل متن کتاب", "",
+            "فایل‌های کتاب (*.pdf *.epub *.txt);;همه فایل‌ها (*.*)"
+        )
+        if not path:
+            return
+        try:
+            count, target = import_book_text(self.db, book_id, path)
+            QMessageBox.information(self, "متن کتاب ذخیره شد",
+                                    "متن کتاب استخراج و برای استفاده در آزمون ذخیره شد.\\nتعداد نویسه‌ها: %s" % format(count, ","))
+        except Exception as exc:
+            QMessageBox.critical(self, "خطا در واردکردن متن", str(exc))
+
+    def view_text(self):
+        book_id = self.book.currentData()
+        if book_id is None:
+            return
+        with self.db.session() as c:
+            row = c.execute("SELECT TextContent,CharacterCount,SourceFormat FROM BookTexts WHERE BookID=?", (book_id,)).fetchone()
+        if not row:
+            QMessageBox.information(self, "متن کتاب", "برای این کتاب هنوز فایلی وارد نشده است.")
+            return
+        dialog = QDialog(self)
+        dialog.setWindowTitle("متن استخراج‌شده کتاب")
+        dialog.resize(850, 650)
+        dialog.setLayoutDirection(Qt.RightToLeft)
+        layout = QVBoxLayout(dialog)
+        info = QLabel("قالب: %s | تعداد نویسه: %s" % (row["SourceFormat"], format(row["CharacterCount"], ",")))
+        layout.addWidget(info)
+        view = QTextEdit()
+        view.setReadOnly(True)
+        view.setPlainText(row["TextContent"])
+        layout.addWidget(view, 1)
+        close = QPushButton("بستن")
+        close.clicked.connect(dialog.accept)
+        layout.addWidget(close)
+        dialog.exec_()
+
     def take_quiz(self):
         book_id = self.book.currentData()
         if book_id is None:
             return
         with self.db.session() as c:
+            progress = c.execute(
+                "SELECT Status FROM UserBookProgress WHERE UserID=? AND BookID=?",
+                (self.user["UserID"], book_id)
+            ).fetchone()
             row = c.execute("SELECT Title FROM Books WHERE BookID=?", (book_id,)).fetchone()
             count = c.execute(
                 "SELECT COUNT(*) FROM QuizQuestions WHERE BookID=? AND IsActive=1",
                 (book_id,)
             ).fetchone()[0]
+        if not progress or progress["Status"] != "completed":
+            QMessageBox.information(self, "پایان مطالعه", "برای شرکت در آزمون، ابتدا گزینه «اتمام مطالعه این کتاب» را ثبت کنید.")
+            return
         if count < 10:
             QMessageBox.information(
                 self, "آزمون آماده نیست",
