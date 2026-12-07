@@ -91,6 +91,7 @@ def main():
         window.show()
 
     def switch_user(old_window):
+        old_window.allow_logout_close = True
         old_window.close()
         state["window"] = None
         QTimer.singleShot(0, open_login)
