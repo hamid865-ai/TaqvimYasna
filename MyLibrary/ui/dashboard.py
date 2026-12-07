@@ -152,7 +152,7 @@ class AnalogClock(QWidget):
         painter.rotate(minute * 6)
 
         painter.setPen(
-            QPen(QColor("#DDB65F"), 4,
+            QPen(QColor(theme["accent"]), 4,
                  Qt.SolidLine, Qt.RoundCap)
         )
         painter.drawLine(0, 10, 0, -70)
@@ -272,7 +272,7 @@ class Dashboard(QWidget):
 
             painter.fillRect(
                 self.rect(),
-                QColor("#071D33")
+                QColor(get_theme(self.theme_id)["window"])
             )
 
         painter.end()
