@@ -253,6 +253,9 @@ class BooksPage(CrudPage):
                 "SELECT PublisherName FROM Publishers WHERE PublisherID=?",
                 (book.get("PublisherID"),)
             ).fetchone() if book.get("PublisherID") else None
+            text_row = c.execute(
+                "SELECT TextContent FROM BookTexts WHERE BookID=?", (bid,)
+            ).fetchone()
         authors = "، ".join(
             (("مترجم: " if r["Role"] == "translator" else "نویسنده: ") + r["FullName"])
             for r in people
@@ -260,7 +263,9 @@ class BooksPage(CrudPage):
         from ui.book_details import BookDetailsDialog
         dialog = BookDetailsDialog(
             book, authors, pub["PublisherName"] if pub else "",
-            Path(self.db.db_path).parent / "SpeechCache", self
+            Path(self.db.db_path).parent / "SpeechCache",
+            text_row["TextContent"] if text_row and text_row["TextContent"] else None,
+            self
         )
         dialog.exec_()
 
