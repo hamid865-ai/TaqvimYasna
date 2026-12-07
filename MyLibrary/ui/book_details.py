@@ -23,7 +23,7 @@ class SpeechWorker(QThread):
     def run(self):
         try:
             from gtts import gTTS
-            gTTS(text=self.text, lang="fa", slow=False).save(str(self.output_path))
+            gTTS(text=self.text, lang="fa", slow=False, timeout=10).save(str(self.output_path))
             self.ready.emit(str(self.output_path))
         except Exception as exc:
             self.failed.emit(str(exc))
@@ -50,11 +50,13 @@ class BookDetailsDialog(QDialog):
         self.cover.setAlignment(Qt.AlignCenter)
         self.cover.setStyleSheet("background:#e8e4dc;border:1px solid #c8bda8;border-radius:8px;")
         cover_path = Path(book.get("CoverPath") or "")
+        has_cover = False
         if cover_path.is_file():
             pix = QPixmap(str(cover_path))
             if not pix.isNull():
                 self.cover.setPixmap(pix.scaled(self.cover.size(), Qt.KeepAspectRatio, Qt.SmoothTransformation))
-        if self.cover.pixmap() is None:
+                has_cover = True
+        if not has_cover:
             self.cover.setText("تصویر جلد ثبت نشده است")
         top.addWidget(self.cover)
 
@@ -178,5 +180,5 @@ class BookDetailsDialog(QDialog):
     def closeEvent(self, event):
         self.player.stop()
         if self.worker is not None and self.worker.isRunning():
-            self.worker.wait(1500)
+            self.worker.wait()
         event.accept()
