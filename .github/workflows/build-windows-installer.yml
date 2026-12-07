@@ -66,7 +66,53 @@ jobs:
         run: |
           python -m compileall -q $env:APP_SOURCE
           $env:PYTHONPATH = $env:APP_SOURCE
-          python -c "import os,tempfile,sys; from pathlib import Path; root=Path(os.environ['APP_SOURCE']); os.chdir(str(root)); sys.path.insert(0,str(root)); from database.database import Database; from auth import AuthService; from ui.reading_features import StudyPage,StatisticsPage,BookRoulettePage; from ui.book_details import BookDetailsDialog,SpeechWorker; from PyQt5.QtMultimedia import QMediaPlayer; from PyQt5.QtWidgets import QApplication; from ui.main_window import MainWindow; t=tempfile.TemporaryDirectory(); d=Database(Path(t.name)/'test.db',root/'database'/'schema.sql'); a=AuthService(d); u=a.create_user('testuser','Test User','secret123','admin'); assert a.authenticate('testuser','secret123') is not None; assert a.authenticate('testuser','wrong') is None; assert 'UserID' in d._columns(d.connect(),'ReadingSessions'); app=QApplication([]); window=MainWindow(d,Path(t.name)/'test.db',u,a); assert len(window.pages)>=10; assert window.theme_selector.count()==3; window.theme_selector.setCurrentIndex(1); assert window.dashboard.theme_id=="light"; window.theme_selector.setCurrentIndex(2); assert window.dashboard.theme_id=="magic"; print('HomeLib database/auth/UI smoke test passed')"
+          @'
+          import os
+          import sys
+          import tempfile
+          from pathlib import Path
+
+          root = Path(os.environ["APP_SOURCE"])
+          os.chdir(str(root))
+          sys.path.insert(0, str(root))
+
+          from database.database import Database
+          from auth import AuthService
+          from ui.reading_features import StudyPage, StatisticsPage, BookRoulettePage
+          from ui.book_details import BookDetailsDialog, SpeechWorker
+          from PyQt5.QtMultimedia import QMediaPlayer
+          from PyQt5.QtWidgets import QApplication
+          from ui.main_window import MainWindow
+
+          with tempfile.TemporaryDirectory() as temp_dir:
+              db_path = Path(temp_dir) / "test.db"
+              database = Database(db_path, root / "database" / "schema.sql")
+              auth = AuthService(database)
+              user = auth.create_user("testuser", "Test User", "secret123", "admin")
+
+              assert auth.authenticate("testuser", "secret123") is not None
+              assert auth.authenticate("testuser", "wrong") is None
+
+              connection = database.connect()
+              try:
+                  assert "UserID" in database._columns(connection, "ReadingSessions")
+              finally:
+                  connection.close()
+
+              app = QApplication.instance() or QApplication([])
+              window = MainWindow(database, db_path, user, auth)
+              assert len(window.pages) >= 10
+              assert window.theme_selector.count() == 3
+              window.theme_selector.setCurrentIndex(1)
+              assert window.dashboard.theme_id == "light"
+              window.theme_selector.setCurrentIndex(2)
+              assert window.dashboard.theme_id == "magic"
+              window.deleteLater()
+              app.processEvents()
+
+          print("HomeLib database/auth/UI smoke test passed")
+          '@ | python -
+          if ($LASTEXITCODE -ne 0) { throw "HomeLib smoke test failed." }
       - name: Install Inno Setup
         run: choco install innosetup --yes --no-progress
       - name: Build installer
