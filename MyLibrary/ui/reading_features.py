@@ -1,0 +1,565 @@
+# -*- coding: utf-8 -*-
+"""Per-user reading timer, quizzes, statistics and ranking for HomeLib."""
+import random
+from datetime import datetime, date, timedelta
+from PyQt5.QtCore import Qt, QTimer, QRectF
+from PyQt5.QtGui import QPainter, QColor, QPen, QFont
+from PyQt5.QtWidgets import (
+    QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushButton, QComboBox,
+    QSpinBox, QTextEdit, QMessageBox, QDialog, QFormLayout, QLineEdit,
+    QRadioButton, QButtonGroup, QGroupBox, QScrollArea, QGridLayout,
+    QTableWidget, QTableWidgetItem, QHeaderView, QProgressBar
+)
+
+
+def fmt_duration(seconds):
+    seconds = max(0, int(seconds or 0))
+    hours, rem = divmod(seconds, 3600)
+    minutes = rem // 60
+    return "%02d:%02d:%02d" % (hours, minutes, rem % 60)
+
+
+def user_metrics(db, user_id):
+    with db.session() as c:
+        row = c.execute(
+            """SELECT COALESCE(SUM(DurationSeconds),0) AS seconds,
+                      COALESCE(SUM(PagesRead),0) AS pages,
+                      COUNT(*) AS sessions
+               FROM ReadingSessions WHERE UserID=?""", (user_id,)
+        ).fetchone()
+        completed = c.execute(
+            "SELECT COUNT(*) FROM UserBookProgress WHERE UserID=? AND Status='completed'",
+            (user_id,)
+        ).fetchone()[0]
+        active_days = c.execute(
+            """SELECT COUNT(DISTINCT SessionDate) FROM ReadingSessions
+               WHERE UserID=? AND SessionDate>=? AND DurationSeconds>0""",
+            (user_id, (date.today() - timedelta(days=29)).isoformat())
+        ).fetchone()[0]
+        first_quiz = c.execute(
+            """SELECT AVG(q.Score) FROM QuizAttempts q
+               WHERE q.UserID=? AND q.AttemptID=(
+                 SELECT MIN(q2.AttemptID) FROM QuizAttempts q2
+                 WHERE q2.UserID=q.UserID AND q2.BookID=q.BookID
+               )""", (user_id,)
+        ).fetchone()[0]
+    seconds = int(row["seconds"] or 0)
+    pages = int(row["pages"] or 0)
+    hours = seconds / 3600.0
+    speed = (pages / hours) if hours > 0 else 0.0
+    quiz_avg = float(first_quiz or 0)
+    duration_points = min(hours / 40.0, 1.0) * 15.0
+    consistency_points = min(active_days / 20.0, 1.0) * 10.0
+    speed_points = min(speed / 30.0, 1.0) * 15.0
+    books_points = min(completed / 10.0, 1.0) * 25.0
+    quiz_points = min(quiz_avg / 100.0, 1.0) * 35.0
+    score = round(duration_points + consistency_points + speed_points +
+                  books_points + quiz_points, 1)
+    return {
+        "seconds": seconds, "pages": pages, "sessions": int(row["sessions"] or 0),
+        "completed": int(completed), "active_days": int(active_days),
+        "speed": speed, "quiz_avg": quiz_avg, "score": min(score, 100.0)
+    }
+
+
+class BarChart(QWidget):
+    def __init__(self, title="زمان مطالعه در هفت روز اخیر", parent=None):
+        super().__init__(parent)
+        self.title = title
+        self.values = []
+        self.setMinimumHeight(220)
+
+    def set_values(self, values):
+        self.values = values or []
+        self.update()
+
+    def paintEvent(self, event):
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.Antialiasing)
+        painter.fillRect(self.rect(), QColor("#f8f6f0"))
+        painter.setPen(QColor("#173b58"))
+        painter.setFont(QFont("Tahoma", 10, QFont.Bold))
+        painter.drawText(12, 22, self.title)
+        if not self.values:
+            painter.setPen(QColor("#667788"))
+            painter.drawText(self.rect(), Qt.AlignCenter, "هنوز اطلاعاتی برای نمایش وجود ندارد.")
+            return
+        left, right, top, bottom = 42, self.width() - 18, 42, self.height() - 38
+        max_value = max([v[1] for v in self.values] + [1])
+        painter.setPen(QPen(QColor("#d9e0e5"), 1))
+        for i in range(5):
+            y = bottom - (bottom - top) * i / 4.0
+            painter.drawLine(left, int(y), right, int(y))
+        count = len(self.values)
+        slot = (right - left) / float(max(count, 1))
+        bar_width = min(34, slot * 0.55)
+        for i, (label, value) in enumerate(self.values):
+            x = left + slot * i + (slot - bar_width) / 2.0
+            height = (bottom - top) * value / float(max_value)
+            painter.setPen(Qt.NoPen)
+            painter.setBrush(QColor("#c99a36"))
+            painter.drawRoundedRect(QRectF(x, bottom - height, bar_width, height), 4, 4)
+            painter.setPen(QColor("#173b58"))
+            painter.setFont(QFont("Tahoma", 8))
+            painter.drawText(QRectF(left + slot*i, bottom + 5, slot, 20),
+                             Qt.AlignHCenter | Qt.AlignTop, label)
+            if value:
+                painter.drawText(QRectF(x - 8, bottom - height - 18, bar_width + 16, 16),
+                                 Qt.AlignCenter, str(int(value)))
+
+
+class QuestionEntryDialog(QDialog):
+    def __init__(self, db, parent=None):
+        super().__init__(parent)
+        self.db = db
+        self.setWindowTitle("ثبت آزمون ده‌سؤالی برای کتاب")
+        self.setMinimumSize(760, 700)
+        self.setLayoutDirection(Qt.RightToLeft)
+        root = QVBoxLayout(self)
+        form = QFormLayout()
+        self.book = QComboBox()
+        with db.session() as c:
+            books = c.execute("SELECT BookID,Title FROM Books ORDER BY Title").fetchall()
+        for book in books:
+            self.book.addItem(book["Title"], book["BookID"])
+        form.addRow("کتاب:", self.book)
+        root.addLayout(form)
+        note = QLabel("برای هر سؤال، چهار گزینه و پاسخ درست را وارد کنید. سؤال‌ها به‌صورت مشترک برای آزمون همان کتاب ذخیره می‌شوند.")
+        note.setWordWrap(True)
+        root.addWidget(note)
+        scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+        body = QWidget()
+        grid = QGridLayout(body)
+        self.entries = []
+        for i in range(10):
+            group = QGroupBox("سؤال %d" % (i + 1))
+            layout = QFormLayout(group)
+            question = QLineEdit()
+            options = [QLineEdit() for _ in range(4)]
+            correct = QComboBox()
+            for letter in ("A", "B", "C", "D"):
+                correct.addItem("گزینه " + letter, letter)
+            explanation = QLineEdit()
+            layout.addRow("متن سؤال:", question)
+            for j, field in enumerate(options):
+                layout.addRow("گزینه " + "ABCD"[j] + ":", field)
+            layout.addRow("پاسخ درست:", correct)
+            layout.addRow("توضیح پاسخ (اختیاری):", explanation)
+            grid.addWidget(group, i, 0)
+            self.entries.append((question, options, correct, explanation))
+        scroll.setWidget(body)
+        root.addWidget(scroll, 1)
+        buttons = QHBoxLayout()
+        save = QPushButton("ذخیره ۱۰ سؤال")
+        cancel = QPushButton("انصراف")
+        save.clicked.connect(self.save)
+        cancel.clicked.connect(self.reject)
+        buttons.addWidget(save)
+        buttons.addWidget(cancel)
+        root.addLayout(buttons)
+
+    def save(self):
+        if self.book.currentData() is None:
+            QMessageBox.warning(self, "کتاب", "ابتدا کتاب را ثبت کنید.")
+            return
+        data = []
+        for i, entry in enumerate(self.entries):
+            question, options, correct, explanation = entry
+            values = [question.text().strip()] + [x.text().strip() for x in options]
+            if not all(values):
+                QMessageBox.warning(self, "سؤال ناقص", "متن سؤال و هر چهار گزینه در سؤال %d الزامی است." % (i + 1))
+                return
+            data.append((self.book.currentData(), values[0], values[1], values[2],
+                         values[3], values[4], correct.currentData(),
+                         explanation.text().strip() or None))
+        try:
+            with self.db.session() as c:
+                c.execute("UPDATE QuizQuestions SET IsActive=0 WHERE BookID=?",
+                          (self.book.currentData(),))
+                c.executemany(
+                    """INSERT INTO QuizQuestions
+                       (BookID,QuestionText,OptionA,OptionB,OptionC,OptionD,CorrectOption,Explanation,IsActive)
+                       VALUES(?,?,?,?,?,?,?,?,1)""", data
+                )
+            self.accept()
+        except Exception as exc:
+            QMessageBox.critical(self, "خطا در ذخیره سؤال‌ها", str(exc))
+
+
+class QuizDialog(QDialog):
+    def __init__(self, db, user, book_id, book_title, parent=None):
+        super().__init__(parent)
+        self.db, self.user, self.book_id = db, user, book_id
+        self.setWindowTitle("آزمون کتاب: " + book_title)
+        self.setMinimumSize(720, 680)
+        self.setLayoutDirection(Qt.RightToLeft)
+        with db.session() as c:
+            rows = c.execute(
+                """SELECT * FROM QuizQuestions WHERE BookID=? AND IsActive=1
+                   ORDER BY QuestionID""", (book_id,)
+            ).fetchall()
+        self.questions = list(rows)
+        if len(self.questions) > 10:
+            self.questions = random.sample(self.questions, 10)
+        root = QVBoxLayout(self)
+        title = QLabel("آزمون ده‌سؤالی | " + book_title)
+        title.setObjectName("pageTitle")
+        root.addWidget(title)
+        self.groups = []
+        scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+        body = QWidget()
+        layout = QVBoxLayout(body)
+        for index, question in enumerate(self.questions):
+            group = QGroupBox("%d) %s" % (index + 1, question["QuestionText"]))
+            group.setStyleSheet("QGroupBox{font-weight:bold;color:#173b58;margin-top:8px;}")
+            inner = QVBoxLayout(group)
+            buttons = QButtonGroup(group)
+            for letter, text in zip(("A", "B", "C", "D"),
+                                    (question["OptionA"], question["OptionB"],
+                                     question["OptionC"], question["OptionD"])):
+                radio = QRadioButton("%s) %s" % (letter, text))
+                buttons.addButton(radio)
+                inner.addWidget(radio)
+            self.groups.append((question, buttons))
+            layout.addWidget(group)
+        scroll.setWidget(body)
+        root.addWidget(scroll, 1)
+        self.submit_button = QPushButton("ثبت پاسخ‌ها و مشاهده نتیجه")
+        self.submit_button.clicked.connect(self.submit)
+        root.addWidget(self.submit_button)
+
+    def submit(self):
+        answers = []
+        unanswered = 0
+        correct_count = 0
+        for question, group in self.groups:
+            selected = group.checkedButton()
+            value = None
+            if selected:
+                value = selected.text().split(")", 1)[0].strip()
+            else:
+                unanswered += 1
+            is_correct = int(value == question["CorrectOption"])
+            correct_count += is_correct
+            answers.append((question["QuestionID"], value, is_correct))
+        if unanswered and QMessageBox.question(
+            self, "پاسخ ناقص", "%d سؤال بدون پاسخ مانده است. آزمون ثبت شود؟" % unanswered,
+            QMessageBox.Yes | QMessageBox.No, QMessageBox.No
+        ) != QMessageBox.Yes:
+            return
+        total = len(self.questions)
+        score = (correct_count / float(total) * 100.0) if total else 0
+        try:
+            with self.db.session() as c:
+                cur = c.execute(
+                    """INSERT INTO QuizAttempts(UserID,BookID,CorrectCount,TotalQuestions,Score)
+                       VALUES(?,?,?,?,?)""",
+                    (self.user["UserID"], self.book_id, correct_count, total, score)
+                )
+                attempt_id = cur.lastrowid
+                c.executemany(
+                    """INSERT INTO QuizAnswers(AttemptID,QuestionID,SelectedOption,IsCorrect)
+                       VALUES(?,?,?,?)""",
+                    [(attempt_id,) + x for x in answers]
+                )
+            QMessageBox.information(
+                self, "نتیجه آزمون",
+                "نتیجه شما: %d از %d پاسخ درست\nنمره: %.1f از ۱۰۰\n\n"
+                "فقط نخستین آزمون هر کتاب در امتیاز رتبه‌بندی لحاظ می‌شود."
+                % (correct_count, total, score)
+            )
+            self.accept()
+        except Exception as exc:
+            QMessageBox.critical(self, "خطا", str(exc))
+
+
+class StudyPage(QWidget):
+    def __init__(self, db, user):
+        super().__init__()
+        self.db, self.user = db, user
+        self.elapsed = 0
+        self.started_at = None
+        self.running = False
+        self.setLayoutDirection(Qt.RightToLeft)
+        root = QVBoxLayout(self)
+        title = QLabel("ثبت مطالعه و آزمون کتاب")
+        title.setObjectName("pageTitle")
+        root.addWidget(title)
+        form = QHBoxLayout()
+        self.book = QComboBox()
+        self.start_page = QSpinBox()
+        self.start_page.setRange(0, 1000000)
+        self.start_page.setValue(1)
+        self.end_page = QSpinBox()
+        self.end_page.setRange(0, 1000000)
+        self.notes = QTextEdit()
+        self.notes.setMaximumHeight(65)
+        form.addWidget(QLabel("کتاب:"))
+        form.addWidget(self.book, 3)
+        form.addWidget(QLabel("از صفحه:"))
+        form.addWidget(self.start_page, 1)
+        form.addWidget(QLabel("تا صفحه:"))
+        form.addWidget(self.end_page, 1)
+        root.addLayout(form)
+        root.addWidget(QLabel("یادداشت این جلسه:"))
+        root.addWidget(self.notes)
+        timer_box = QGroupBox("زمان‌سنج مطالعه فعال")
+        timer_layout = QVBoxLayout(timer_box)
+        self.clock = QLabel("۰۰:۰۰:۰۰")
+        self.clock.setAlignment(Qt.AlignCenter)
+        self.clock.setStyleSheet("font-size:30pt;font-weight:bold;color:#d6b56d;")
+        timer_layout.addWidget(self.clock)
+        buttons = QHBoxLayout()
+        self.start_button = QPushButton("شروع مطالعه")
+        self.pause_button = QPushButton("مکث")
+        self.finish_button = QPushButton("پایان و ذخیره جلسه")
+        self.pause_button.setEnabled(False)
+        self.finish_button.setEnabled(False)
+        self.start_button.clicked.connect(self.start)
+        self.pause_button.clicked.connect(self.pause_resume)
+        self.finish_button.clicked.connect(self.finish)
+        buttons.addWidget(self.start_button)
+        buttons.addWidget(self.pause_button)
+        buttons.addWidget(self.finish_button)
+        timer_layout.addLayout(buttons)
+        root.addWidget(timer_box)
+        actions = QHBoxLayout()
+        complete = QPushButton("اتمام مطالعه این کتاب")
+        quiz = QPushButton("شرکت در آزمون کتاب")
+        questions = QPushButton("ثبت / جایگزینی ۱۰ سؤال آزمون")
+        complete.clicked.connect(self.complete_book)
+        quiz.clicked.connect(self.take_quiz)
+        questions.clicked.connect(self.add_questions)
+        actions.addWidget(complete)
+        actions.addWidget(quiz)
+        actions.addWidget(questions)
+        root.addLayout(actions)
+        self.status = QLabel("زمان فقط هنگام فعال‌بودن زمان‌سنج محاسبه می‌شود؛ مکث‌ها جزو زمان مطالعه نیستند.")
+        self.status.setWordWrap(True)
+        root.addWidget(self.status)
+        self.timer = QTimer(self)
+        self.timer.timeout.connect(self.tick)
+        self.refresh_books()
+
+    def refresh_books(self):
+        current = self.book.currentData() if hasattr(self, "book") else None
+        self.book.clear()
+        with self.db.session() as c:
+            rows = c.execute("SELECT BookID,Title FROM Books ORDER BY Title").fetchall()
+        for row in rows:
+            self.book.addItem(row["Title"], row["BookID"])
+        idx = self.book.findData(current)
+        if idx >= 0:
+            self.book.setCurrentIndex(idx)
+
+    def start(self):
+        if self.book.currentData() is None:
+            QMessageBox.information(self, "انتخاب کتاب", "ابتدا کتابی را انتخاب کنید.")
+            return
+        if not self.running and self.started_at is None:
+            self.started_at = datetime.now()
+            self.elapsed = 0
+        self.running = True
+        self.timer.start(1000)
+        self.start_button.setEnabled(False)
+        self.pause_button.setEnabled(True)
+        self.finish_button.setEnabled(True)
+        self.book.setEnabled(False)
+        self.status.setText("مطالعه در حال ثبت است. با مکث، زمان استراحت محاسبه نمی‌شود.")
+
+    def tick(self):
+        self.elapsed += 1
+        self.clock.setText(fmt_duration(self.elapsed))
+
+    def pause_resume(self):
+        if self.running:
+            self.timer.stop()
+            self.running = False
+            self.pause_button.setText("ادامه مطالعه")
+            self.status.setText("زمان‌سنج متوقف است؛ برای ادامه روی «ادامه مطالعه» بزنید.")
+        else:
+            self.running = True
+            self.timer.start(1000)
+            self.pause_button.setText("مکث")
+            self.status.setText("مطالعه ادامه دارد.")
+
+    def finish(self):
+        if self.running:
+            self.timer.stop()
+        self.running = False
+        book_id = self.book.currentData()
+        start_page = self.start_page.value()
+        end_page = self.end_page.value()
+        if end_page and end_page < start_page:
+            QMessageBox.warning(self, "صفحات", "صفحه پایانی نمی‌تواند از صفحه آغازین کمتر باشد.")
+            if self.started_at:
+                self.timer.start(1000)
+                self.running = True
+            return
+        pages = max(0, end_page - start_page + (1 if end_page else 0))
+        ended = datetime.now()
+        try:
+            with self.db.session() as c:
+                c.execute(
+                    """INSERT INTO ReadingSessions
+                       (BookID,PersonID,UserID,SessionDate,PagesRead,StartPage,EndPage,
+                        Notes,DurationSeconds,StartedAt,EndedAt)
+                       VALUES(?,NULL,?,?,?,?,?,?,?,?,?)""",
+                    (book_id, self.user["UserID"], ended.strftime("%Y-%m-%d"),
+                     pages, start_page, end_page or None, self.notes.toPlainText().strip() or None,
+                     self.elapsed, self.started_at.isoformat(timespec="seconds"),
+                     ended.isoformat(timespec="seconds"))
+                )
+                c.execute(
+                    """INSERT INTO UserBookProgress(UserID,BookID,Status,StartedAt)
+                       VALUES(?,?,'reading',?)
+                       ON CONFLICT(UserID,BookID) DO NOTHING""",
+                    (self.user["UserID"], book_id, self.started_at.strftime("%Y-%m-%d"))
+                )
+            QMessageBox.information(self, "جلسه ثبت شد",
+                                    "زمان فعال مطالعه: %s\nصفحات ثبت‌شده: %d" %
+                                    (fmt_duration(self.elapsed), pages))
+        except Exception as exc:
+            QMessageBox.critical(self, "خطا در ثبت مطالعه", str(exc))
+            return
+        self.reset_timer()
+        self.status.setText("جلسه مطالعه با موفقیت ذخیره شد.")
+
+    def reset_timer(self):
+        self.elapsed = 0
+        self.started_at = None
+        self.running = False
+        self.clock.setText("۰۰:۰۰:۰۰")
+        self.start_button.setEnabled(True)
+        self.pause_button.setEnabled(False)
+        self.pause_button.setText("مکث")
+        self.finish_button.setEnabled(False)
+        self.book.setEnabled(True)
+        self.notes.clear()
+
+    def complete_book(self):
+        book_id = self.book.currentData()
+        if book_id is None:
+            return
+        if self.running or self.started_at:
+            QMessageBox.warning(self, "زمان‌سنج فعال", "ابتدا جلسه مطالعه را پایان دهید و ذخیره کنید.")
+            return
+        with self.db.session() as c:
+            c.execute(
+                """INSERT INTO UserBookProgress(UserID,BookID,Status,StartedAt,CompletedAt)
+                   VALUES(?,?,'completed',?,?)
+                   ON CONFLICT(UserID,BookID) DO UPDATE SET Status='completed',
+                   CompletedAt=excluded.CompletedAt""",
+                (self.user["UserID"], book_id, date.today().isoformat(), datetime.now().isoformat(timespec="seconds"))
+            )
+            row = c.execute("SELECT Title FROM Books WHERE BookID=?", (book_id,)).fetchone()
+        QMessageBox.information(self, "کتاب تمام شد",
+                                "کتاب «%s» به فهرست کتاب‌های تمام‌شده شما اضافه شد." % row["Title"])
+        self.take_quiz()
+
+    def take_quiz(self):
+        book_id = self.book.currentData()
+        if book_id is None:
+            return
+        with self.db.session() as c:
+            row = c.execute("SELECT Title FROM Books WHERE BookID=?", (book_id,)).fetchone()
+            count = c.execute(
+                "SELECT COUNT(*) FROM QuizQuestions WHERE BookID=? AND IsActive=1",
+                (book_id,)
+            ).fetchone()[0]
+        if count < 10:
+            QMessageBox.information(
+                self, "آزمون آماده نیست",
+                "برای این کتاب هنوز ۱۰ سؤال فعال ثبت نشده است.\n"
+                "از دکمه «ثبت / جایگزینی ۱۰ سؤال آزمون» استفاده کنید."
+            )
+            return
+        dialog = QuizDialog(self.db, self.user, book_id, row["Title"], self)
+        if dialog.exec_() == QDialog.Accepted:
+            self.status.setText("آزمون ثبت شد. برای دیدن امتیاز به بخش آمار و رتبه‌بندی بروید.")
+
+    def add_questions(self):
+        dialog = QuestionEntryDialog(self.db, self)
+        if dialog.exec_() == QDialog.Accepted:
+            QMessageBox.information(self, "آزمون", "۱۰ سؤال کتاب ذخیره شد؛ اکنون آزمون آماده است.")
+
+    def refresh(self):
+        self.refresh_books()
+
+
+class StatisticsPage(QWidget):
+    def __init__(self, db, user):
+        super().__init__()
+        self.db, self.user = db, user
+        self.setLayoutDirection(Qt.RightToLeft)
+        root = QVBoxLayout(self)
+        title = QLabel("آمار مطالعه و رتبه‌بندی کاربران")
+        title.setObjectName("pageTitle")
+        root.addWidget(title)
+        self.score = QLabel("۰ از ۱۰۰")
+        self.score.setAlignment(Qt.AlignCenter)
+        self.score.setStyleSheet("font-size:28pt;font-weight:bold;color:#d6b56d;background:#173b58;border-radius:12px;padding:12px;")
+        root.addWidget(self.score)
+        self.metrics = QLabel()
+        self.metrics.setWordWrap(True)
+        self.metrics.setStyleSheet("font-size:11pt;color:#f4f1e9;background:#203b54;border-radius:8px;padding:12px;")
+        root.addWidget(self.metrics)
+        self.chart = BarChart()
+        root.addWidget(self.chart)
+        root.addWidget(QLabel("رتبه‌بندی همه کاربران"))
+        self.leaderboard = QTableWidget(0, 4)
+        self.leaderboard.setHorizontalHeaderLabels(["رتبه", "کاربر", "امتیاز", "کتاب تمام‌شده"])
+        self.leaderboard.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
+        self.leaderboard.setEditTriggers(QTableWidget.NoEditTriggers)
+        self.leaderboard.setMaximumHeight(240)
+        root.addWidget(self.leaderboard)
+        refresh = QPushButton("به‌روزرسانی آمار")
+        refresh.clicked.connect(self.refresh)
+        root.addWidget(refresh)
+        root.addStretch(1)
+        self.refresh()
+
+    def refresh(self):
+        metrics = user_metrics(self.db, self.user["UserID"])
+        self.score.setText("%.1f / ۱۰۰ امتیاز" % metrics["score"])
+        self.metrics.setText(
+            "زمان مطالعه فعال: %s ساعت\n"
+            "صفحات خوانده‌شده: %d\n"
+            "سرعت متوسط: %.1f صفحه در ساعت\n"
+            "کتاب‌های تمام‌شده: %d\n"
+            "روزهای مطالعه در ۳۰ روز اخیر: %d\n"
+            "میانگین آزمون نخست: %.1f از ۱۰۰\n"
+            "جلسات مطالعه: %d"
+            % (round(metrics["seconds"] / 3600.0, 1), metrics["pages"],
+               metrics["speed"], metrics["completed"], metrics["active_days"],
+               metrics["quiz_avg"], metrics["sessions"])
+        )
+        today = date.today()
+        start = today - timedelta(days=6)
+        values = []
+        with self.db.session() as c:
+            rows = c.execute(
+                """SELECT SessionDate,COALESCE(SUM(DurationSeconds),0) AS seconds
+                   FROM ReadingSessions WHERE UserID=? AND SessionDate>=?
+                   GROUP BY SessionDate""",
+                (self.user["UserID"], start.isoformat())
+            ).fetchall()
+            by_day = {r["SessionDate"]: int(r["seconds"] or 0) // 60 for r in rows}
+        for offset in range(7):
+            day = start + timedelta(days=offset)
+            values.append((day.strftime("%m/%d"), by_day.get(day.isoformat(), 0)))
+        self.chart.set_values(values)
+        with self.db.session() as c:
+            users = c.execute("SELECT UserID,DisplayName FROM Users WHERE IsActive=1").fetchall()
+        ranking = []
+        for item in users:
+            m = user_metrics(self.db, item["UserID"])
+            ranking.append((item["DisplayName"], m["score"], m["completed"]))
+        ranking.sort(key=lambda x: (-x[1], x[0]))
+        self.leaderboard.setRowCount(len(ranking))
+        for index, row in enumerate(ranking):
+            values = [index + 1, row[0], "%.1f" % row[1], row[2]]
+            for col, value in enumerate(values):
+                self.leaderboard.setItem(index, col, QTableWidgetItem(str(value)))
