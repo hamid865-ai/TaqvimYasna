@@ -1,9 +1,10 @@
 # -*- coding: utf-8 -*-
-from PyQt5.QtWidgets import QMainWindow, QWidget, QHBoxLayout, QVBoxLayout, QPushButton, QLabel, QStackedWidget, QMessageBox, QDialog
-from PyQt5.QtCore import Qt, pyqtSignal
+from PyQt5.QtWidgets import QMainWindow, QWidget, QHBoxLayout, QVBoxLayout, QPushButton, QLabel, QStackedWidget, QMessageBox, QDialog, QComboBox
+from PyQt5.QtCore import Qt, pyqtSignal, QSettings
 from ui.dashboard import Dashboard
 from ui.pages import build_pages
 from ui.auth_dialog import UsersDialog
+from ui.theme_manager import THEMES, app_stylesheet
 
 
 class MainWindow(QMainWindow):
@@ -39,6 +40,21 @@ class MainWindow(QMainWindow):
         logo.setObjectName("sideLogo")
         logo.setAlignment(Qt.AlignCenter)
         side.addWidget(logo)
+        side.addSpacing(8)
+
+        theme_label = QLabel("انتخاب ظاهر برنامه")
+        theme_label.setAlignment(Qt.AlignCenter)
+        side.addWidget(theme_label)
+        self.theme_selector = QComboBox()
+        for theme_id, theme_info in THEMES.items():
+            self.theme_selector.addItem(theme_info["title"], theme_id)
+        saved_theme = QSettings("HomeLib", "HomeLib").value("appearance/theme", "classic")
+        saved_index = self.theme_selector.findData(saved_theme)
+        self.theme_selector.setCurrentIndex(saved_index if saved_index >= 0 else 0)
+        self.theme_selector.currentIndexChanged.connect(
+            lambda index: self.apply_theme(self.theme_selector.itemData(index))
+        )
+        side.addWidget(self.theme_selector)
         side.addSpacing(8)
 
         self.stack = QStackedWidget()
@@ -84,25 +100,18 @@ class MainWindow(QMainWindow):
         outer.addWidget(sidebar)
         outer.addWidget(self.stack, 1)
 
-        self.setStyleSheet("""
-            QWidget#central { background: #071d33; }
-            QWidget#sidebar { background: #061c32; border-left: 2px solid #c99a36; }
-            QLabel#sideLogo { color:#e7bd62; font-size:15px; font-weight:bold; padding:10px; border-bottom:1px solid #a77c2b; }
-            QPushButton#navButton { background:#103452; color:white; border:1px solid #294b65; border-radius:7px; padding:6px 9px; font-size:11px; font-weight:bold; text-align:right; }
-            QPushButton#navButton:hover { background:#1b4b6c; border:1px solid #d4a944; }
-            QPushButton#navButton[active="true"] { background:#d9aa4b; color:#082039; border:2px solid #f5d68b; }
-            QLabel#versionLabel, QLabel#mutedLabel { color:#b8c5d0; font-size:10px; }
-            QLabel#pageTitle { color:#f0cf7a; font-size:20px; font-weight:bold; padding:7px; }
-            QTableWidget { background:#f8f6f0; alternate-background-color:#e9edf0; color:#172b3d; gridline-color:#c6cdd3; selection-background-color:#d8b35f; selection-color:#14283c; border:1px solid #9eafbd; border-radius:6px; }
-            QHeaderView::section { background:#173b58; color:#f4d58b; padding:7px; border:1px solid #38566e; font-weight:bold; }
-            QLineEdit, QTextEdit, QComboBox, QSpinBox, QDoubleSpinBox { background:#fff; color:#14283c; border:1px solid #9aabb9; border-radius:5px; padding:6px; }
-            QPushButton { color:#f6f2e9; background:#304b64; border:1px solid #50677b; border-radius:6px; padding:7px 10px; }
-            QPushButton:hover { background:#42617c; }
-            QTabWidget::pane { border:1px solid #526b80; }
-            QTabBar::tab { background:#173b58; color:white; padding:8px 14px; }
-            QTabBar::tab:selected { background:#d9aa4b; color:#082039; }
-            QCheckBox { color:#17334b; }
-        """)
+        self.apply_theme(self.theme_selector.currentData())
+
+
+    def apply_theme(self, theme_id):
+        """Apply and persist the selected visual theme."""
+        if theme_id not in THEMES:
+            theme_id = "classic"
+        self.current_theme = theme_id
+        QSettings("HomeLib", "HomeLib").setValue("appearance/theme", theme_id)
+        self.setStyleSheet(app_stylesheet(theme_id))
+        if hasattr(self, "dashboard"):
+            self.dashboard.apply_theme(theme_id)
 
     def has_active_reading_session(self):
         for title, page in self.pages:
