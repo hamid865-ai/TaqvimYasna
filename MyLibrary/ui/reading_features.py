@@ -165,10 +165,10 @@ def generate_text_quiz(db, book_id):
             (book_id,)
         ).fetchall()
     text = source["TextContent"]
-    sentences = [s.strip() for s in re.split(r"[.!؟؛\\n]+", text) if s.strip()]
+    sentences = [s.strip() for s in re.split(r"[.!؟؛\n]+", text) if s.strip()]
     vocabulary = set()
     for sentence in sentences:
-        for word in re.findall(r"[\\w‌]+", sentence, re.UNICODE):
+        for word in re.findall(r"[\w‌]+", sentence, re.UNICODE):
             clean = word.strip()
             if len(clean) >= 4 and clean not in PERSIAN_STOP_WORDS and not clean.isdigit():
                 vocabulary.add(clean)
@@ -198,7 +198,7 @@ def generate_text_quiz(db, book_id):
         if len(masked) > 280:
             masked = masked[:277] + "..."
         candidates.append((
-            "در جمله زیر، کدام واژه جای خالی را پر می‌کند؟\\n" + masked,
+            "در جمله زیر، کدام واژه جای خالی را پر می‌کند؟\n" + masked,
             choices, "ABCD"[choices.index(target)]
         ))
         if len(candidates) == 10:
@@ -653,7 +653,7 @@ class StudyPage(QWidget):
             count = generate_text_quiz(self.db, book_id)
             QMessageBox.information(
                 self, "آزمون ساخته شد",
-                "%d سؤال چهارگزینه‌ای از متن واردشده ساخته شد.\\n"
+                "%d سؤال چهارگزینه‌ای از متن واردشده ساخته شد.\n"
                 "این نسخه سؤال‌های جای‌خالی و بازیابی واژه را به‌صورت آفلاین تولید می‌کند؛ برای آزمون مفهومی، سؤال‌های دستی را ثبت کنید." % count
             )
         except Exception as exc:
