@@ -26,7 +26,35 @@ class Database:
         schema = self.schema_path.read_text(encoding="utf-8")
         with self.connect() as connection:
             connection.executescript(schema)
+            self._migrate(connection)
             connection.commit()
+
+    @staticmethod
+    def _columns(connection, table):
+        return [row[1] for row in connection.execute('PRAGMA table_info("%s")' % table)]
+
+    def _migrate(self, connection):
+        # Additive migrations preserve existing library records and old installations.
+        additions = {
+            "ReadingSessions": [
+                ("UserID", "INTEGER REFERENCES Users(UserID)"),
+                ("DurationSeconds", "INTEGER NOT NULL DEFAULT 0"),
+                ("StartedAt", "TEXT"),
+                ("EndedAt", "TEXT")
+            ],
+            "Reviews": [("UserID", "INTEGER REFERENCES Users(UserID)")]
+        }
+        for table, fields in additions.items():
+            existing = self._columns(connection, table)
+            for name, definition in fields:
+                if name not in existing:
+                    connection.execute(
+                        'ALTER TABLE "%s" ADD COLUMN "%s" %s' %
+                        (table, name, definition)
+                    )
+        connection.execute("CREATE INDEX IF NOT EXISTS IX_ReadingSessions_User ON ReadingSessions(UserID)")
+        connection.execute("CREATE INDEX IF NOT EXISTS IX_QuizAttempts_User ON QuizAttempts(UserID)")
+        connection.execute("CREATE INDEX IF NOT EXISTS IX_UserBookProgress_User ON UserBookProgress(UserID)")
 
     @contextmanager
     def session(self):
