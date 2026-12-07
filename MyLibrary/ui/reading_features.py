@@ -505,9 +505,19 @@ class StudyPage(QWidget):
         self.status = QLabel("زمان فقط هنگام فعال‌بودن زمان‌سنج محاسبه می‌شود؛ مکث‌ها جزو زمان مطالعه نیستند.")
         self.status.setWordWrap(True)
         root.addWidget(self.status)
+        history_title = QLabel("آخرین جلسات مطالعه من")
+        history_title.setObjectName("pageTitle")
+        root.addWidget(history_title)
+        self.history = QTableWidget(0, 5)
+        self.history.setHorizontalHeaderLabels(["کتاب", "تاریخ", "صفحات", "زمان فعال", "صفحه در ساعت"])
+        self.history.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
+        self.history.setEditTriggers(QTableWidget.NoEditTriggers)
+        self.history.setMaximumHeight(210)
+        root.addWidget(self.history)
         self.timer = QTimer(self)
         self.timer.timeout.connect(self.tick)
         self.refresh_books()
+        self.refresh_history()
 
     def refresh_books(self):
         current = self.book.currentData() if hasattr(self, "book") else None
@@ -591,6 +601,7 @@ class StudyPage(QWidget):
             QMessageBox.critical(self, "خطا در ثبت مطالعه", str(exc))
             return
         self.reset_timer()
+        self.refresh_history()
         self.status.setText("جلسه مطالعه با موفقیت ذخیره شد.")
 
     def reset_timer(self):
@@ -730,8 +741,26 @@ class StudyPage(QWidget):
         if dialog.exec_() == QDialog.Accepted:
             QMessageBox.information(self, "آزمون", "۱۰ سؤال کتاب ذخیره شد؛ اکنون آزمون آماده است.")
 
+    def refresh_history(self):
+        with self.db.session() as c:
+            rows = c.execute(
+                """SELECT b.Title,r.SessionDate,r.PagesRead,r.DurationSeconds
+                   FROM ReadingSessions r JOIN Books b ON b.BookID=r.BookID
+                   WHERE r.UserID=? ORDER BY r.SessionID DESC LIMIT 20""",
+                (self.user["UserID"],)
+            ).fetchall()
+        self.history.setRowCount(len(rows))
+        for i, row in enumerate(rows):
+            seconds = int(row["DurationSeconds"] or 0)
+            speed = (row["PagesRead"] / (seconds / 3600.0)) if seconds > 0 else 0
+            values = [row["Title"], row["SessionDate"], row["PagesRead"],
+                      fmt_duration(seconds), "%.1f" % speed]
+            for j, value in enumerate(values):
+                self.history.setItem(i, j, QTableWidgetItem(str(value)))
+
     def refresh(self):
         self.refresh_books()
+        self.refresh_history()
 
 
 class BookRoulettePage(QWidget):
