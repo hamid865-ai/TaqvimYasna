@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Three persistent visual themes for HomeLib (Python 3.8 / PyQt5)."""
+"""Accessible visual themes and shared styling for HomeLib."""
 
 from pathlib import Path
 from config import ASSETS_DIR, BACKGROUND_PATH
@@ -8,10 +8,11 @@ THEMES = {
     "classic": {
         "title": "سرمه‌ای و طلایی",
         "window": "#071D33", "sidebar": "#061C32", "panel": "#103452",
-        "panel_alt": "#142F48", "border": "#35536B", "accent": "#D9AD4F",
+        "panel_alt": "#142F48", "border": "#45627A", "accent": "#D9AD4F",
         "accent_text": "#F2D58E", "text": "#F7F5EF", "muted": "#B8C5D0",
         "input": "#FFFFFF", "input_text": "#14283C", "table": "#F8F6F0",
         "table_alt": "#E9EDF0", "selection": "#D8B35F", "header": "#173B58",
+        "header_text": "#F2D58E", "surface": "rgba(7, 29, 51, 238)",
         "background": str(BACKGROUND_PATH),
     },
     "light": {
@@ -21,15 +22,17 @@ THEMES = {
         "accent_text": "#79551F", "text": "#283746", "muted": "#687786",
         "input": "#FFFFFF", "input_text": "#263746", "table": "#FFFFFF",
         "table_alt": "#F5F1E8", "selection": "#E8D5A9", "header": "#E7DCC7",
+        "header_text": "#59401F", "surface": "rgba(255, 253, 248, 238)",
         "background": str(ASSETS_DIR / "light_library.svg"),
     },
     "magic": {
         "title": "کتابخانه جادویی",
         "window": "#1B1422", "sidebar": "#211729", "panel": "#35263B",
-        "panel_alt": "#2A1E32", "border": "#66506A", "accent": "#D4AE69",
+        "panel_alt": "#2A1E32", "border": "#806783", "accent": "#D4AE69",
         "accent_text": "#F3D9A2", "text": "#F8EEDC", "muted": "#C7B8C9",
         "input": "#F8F0E2", "input_text": "#34283A", "table": "#F7F0E4",
         "table_alt": "#EDE2D0", "selection": "#D8BD83", "header": "#49354B",
+        "header_text": "#F3D9A2", "surface": "rgba(27, 20, 34, 238)",
         "background": str(ASSETS_DIR / "magical_library.svg"),
     },
 }
@@ -41,27 +44,87 @@ def get_theme(theme_id):
 
 def app_stylesheet(theme_id):
     t = get_theme(theme_id)
+    background = t["background"].replace("\\", "/")
     return """
     QWidget { font-family: 'Segoe UI', 'Tahoma'; font-size: 10pt; color: %(text)s; }
-    QMainWindow, QWidget#central, QStackedWidget { background: %(window)s; }
+    QMainWindow, QWidget#central { background: %(window)s; }
+    QStackedWidget {
+        border-image: url("%(background)s") 0 0 0 0 stretch stretch;
+        background-color: %(window)s;
+    }
+    QStackedWidget > QWidget { background: transparent; }
     QWidget#sidebar { background: %(sidebar)s; border-left: 2px solid %(accent)s; }
-    QLabel#sideLogo { color: %(accent_text)s; font-size: 15px; font-weight: bold; padding: 10px; border-bottom: 1px solid %(accent)s; }
-    QPushButton#navButton { background: %(panel)s; color: %(text)s; border: 1px solid %(border)s; border-radius: 7px; padding: 7px 10px; font-size: 11px; font-weight: bold; text-align: right; }
+    QLabel#sideLogo {
+        color: %(accent_text)s; font-size: 15px; font-weight: bold;
+        padding: 10px; border-bottom: 1px solid %(accent)s;
+    }
+    QPushButton#navButton {
+        background: %(panel)s; color: %(text)s; border: 1px solid %(border)s;
+        border-radius: 8px; padding: 8px 10px; font-size: 11px;
+        font-weight: bold; text-align: right;
+    }
     QPushButton#navButton:hover { background: %(panel_alt)s; border: 1px solid %(accent)s; }
-    QPushButton#navButton[active="true"] { background: %(accent)s; color: %(sidebar)s; border: 2px solid %(accent_text)s; }
+    QPushButton#navButton[active="true"] {
+        background: %(accent)s; color: %(sidebar)s; border: 2px solid %(accent_text)s;
+    }
     QLabel#versionLabel, QLabel#mutedLabel { color: %(muted)s; font-size: 10px; }
-    QLabel#pageTitle { color: %(accent_text)s; font-size: 20px; font-weight: bold; padding: 7px; }
-    QTableWidget { background: %(table)s; alternate-background-color: %(table_alt)s; color: %(input_text)s; gridline-color: %(border)s; selection-background-color: %(selection)s; selection-color: %(input_text)s; border: 1px solid %(border)s; border-radius: 6px; }
-    QHeaderView::section { background: %(header)s; color: %(accent_text)s; padding: 7px; border: 1px solid %(border)s; font-weight: bold; }
-    QLineEdit, QTextEdit, QComboBox, QSpinBox, QDoubleSpinBox { background: %(input)s; color: %(input_text)s; border: 1px solid %(border)s; border-radius: 5px; padding: 6px; }
-    QPushButton { color: %(text)s; background: %(panel)s; border: 1px solid %(border)s; border-radius: 6px; padding: 7px 12px; }
+    QLabel#pageTitle {
+        color: %(accent_text)s; background: %(surface)s; border: 1px solid %(border)s;
+        border-right: 4px solid %(accent)s; border-radius: 8px;
+        font-size: 20px; font-weight: bold; padding: 9px 12px;
+    }
+    QLabel { background: transparent; }
+    QGroupBox {
+        color: %(accent_text)s; background-color: %(surface)s;
+        border: 1px solid %(border)s; border-radius: 10px;
+        margin-top: 16px; padding: 14px 10px 10px 10px; font-weight: bold;
+    }
+    QGroupBox::title {
+        subcontrol-origin: margin; subcontrol-position: top right;
+        right: 12px; padding: 2px 9px; background-color: %(panel)s;
+        color: %(accent_text)s; border: 1px solid %(accent)s; border-radius: 5px;
+    }
+    QFrame#contentCard {
+        background-color: %(surface)s; border: 1px solid %(border)s;
+        border-radius: 12px;
+    }
+    QTableWidget {
+        background: %(table)s; alternate-background-color: %(table_alt)s;
+        color: %(input_text)s; gridline-color: %(border)s;
+        selection-background-color: %(selection)s; selection-color: %(input_text)s;
+        border: 1px solid %(border)s; border-radius: 7px;
+    }
+    QHeaderView::section {
+        background: %(header)s; color: %(header_text)s; padding: 8px;
+        border: 1px solid %(border)s; font-weight: bold;
+    }
+    QLineEdit, QTextEdit, QPlainTextEdit, QComboBox, QSpinBox, QDoubleSpinBox {
+        background: %(input)s; color: %(input_text)s; border: 1px solid %(border)s;
+        border-radius: 6px; padding: 7px; selection-background-color: %(selection)s;
+    }
+    QLineEdit:focus, QTextEdit:focus, QComboBox:focus, QSpinBox:focus {
+        border: 2px solid %(accent)s; padding: 6px;
+    }
+    QPushButton {
+        color: %(text)s; background: %(panel)s; border: 1px solid %(border)s;
+        border-radius: 7px; padding: 8px 13px; font-weight: bold;
+    }
     QPushButton:hover { background: %(panel_alt)s; border-color: %(accent)s; }
-    QTabWidget::pane { border: 1px solid %(border)s; }
-    QTabBar::tab { background: %(header)s; color: %(text)s; padding: 8px 14px; }
+    QPushButton:pressed { background: %(accent)s; color: %(sidebar)s; }
+    QTabWidget::pane { border: 1px solid %(border)s; border-radius: 7px; }
+    QTabBar::tab {
+        background: %(header)s; color: %(header_text)s;
+        padding: 9px 15px; border-top-left-radius: 6px; border-top-right-radius: 6px;
+    }
     QTabBar::tab:selected { background: %(accent)s; color: %(sidebar)s; }
-    QCheckBox { color: %(text)s; }
-    QComboBox QAbstractItemView { background: %(input)s; color: %(input_text)s; selection-background-color: %(selection)s; }
-    """ % t
+    QCheckBox, QRadioButton { color: %(text)s; spacing: 7px; }
+    QComboBox QAbstractItemView {
+        background: %(input)s; color: %(input_text)s;
+        selection-background-color: %(selection)s;
+    }
+    QScrollArea { background: transparent; border: none; }
+    QToolTip { color: %(text)s; background: %(panel)s; border: 1px solid %(accent)s; }
+    """ % dict(t, background=background)
 
 
 def dashboard_stylesheet(theme_id):
