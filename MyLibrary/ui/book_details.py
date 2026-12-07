@@ -30,9 +30,10 @@ class SpeechWorker(QThread):
 
 
 class BookDetailsDialog(QDialog):
-    def __init__(self, book, authors, publisher, cache_dir, parent=None):
+    def __init__(self, book, authors, publisher, cache_dir, speech_text=None, parent=None):
         super().__init__(parent)
         self.book = book
+        self.speech_text = (speech_text or book.get('Description') or '').strip()
         self.cache_dir = Path(cache_dir)
         self.cache_dir.mkdir(parents=True, exist_ok=True)
         self.worker = None
@@ -114,7 +115,7 @@ class BookDetailsDialog(QDialog):
         self.player.stateChanged.connect(self._player_state)
 
     def _speech_text(self):
-        return (self.book.get("Description") or "").strip()
+        return self.speech_text
 
     def _cache_path(self):
         key = hashlib.sha1((str(self.book.get("BookID")) + self._speech_text()).encode("utf-8")).hexdigest()
