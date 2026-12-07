@@ -88,12 +88,17 @@ jobs:
       - name: Publish HomeLib release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: homelib-windows-v1.3.1
-          name: خانه کتاب | HomeLib 1.3.1
+          tag_name: homelib-windows-v1.3.2
+          name: خانه کتاب | HomeLib 1.3.2
           prerelease: false
           files: installer/HomeLib_Setup.exe
           body: |
-            نسخه نصب ویندوز «خانه کتاب | HomeLib» (1.3.1).
+            نسخه نصب ویندوز «خانه کتاب | HomeLib» (1.3.2).
+            - ورود و مدیریت حساب‌های کاربری مستقل
+            - زمان‌سنج و تاریخچه مطالعه مستقل هر کاربر
+            - آزمون‌های ده‌سؤالی از متن واردشده کتاب
+            - آمار نموداری و رتبه‌بندی ۱۰۰ امتیازی
+            - قرعه‌کشی کتاب با فهرست مستقل کاربران
             - ورود و مدیریت حساب‌های کاربری مستقل\n            - ذخیره امن گذرواژه‌ها\n            - آماده‌سازی ساختار آمار مطالعه و آزمون‌های اختصاصی
             - بسته‌بندی database/schema.sql
             - آیکون اختصاصی سرمه‌ای و طلایی
