@@ -99,7 +99,7 @@ def extract_book_text(file_path):
                 reader.decrypt("")
             except Exception:
                 raise ValueError("این فایل PDF رمزگذاری شده است.")
-        return "\\n".join((page.extract_text() or "") for page in reader.pages)
+        return "\n".join((page.extract_text() or "") for page in reader.pages)
     if suffix == ".epub":
         pieces = []
         with zipfile.ZipFile(str(path), "r") as archive:
@@ -555,7 +555,7 @@ class StudyPage(QWidget):
         try:
             count, target = import_book_text(self.db, book_id, path)
             QMessageBox.information(self, "متن کتاب ذخیره شد",
-                                    "متن کتاب استخراج و برای استفاده در آزمون ذخیره شد.\\nتعداد نویسه‌ها: %s" % format(count, ","))
+                                    "متن کتاب استخراج و برای استفاده در آزمون ذخیره شد.\nتعداد نویسه‌ها: %s" % format(count, ","))
         except Exception as exc:
             QMessageBox.critical(self, "خطا در واردکردن متن", str(exc))
 
