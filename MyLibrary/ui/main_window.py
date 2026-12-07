@@ -1,14 +1,20 @@
 # -*- coding: utf-8 -*-
-from PyQt5.QtWidgets import QMainWindow, QWidget, QHBoxLayout, QVBoxLayout, QPushButton, QLabel, QStackedWidget, QMessageBox
-from PyQt5.QtCore import Qt
+from PyQt5.QtWidgets import QMainWindow, QWidget, QHBoxLayout, QVBoxLayout, QPushButton, QLabel, QStackedWidget, QMessageBox, QDialog
+from PyQt5.QtCore import Qt, pyqtSignal
 from ui.dashboard import Dashboard
 from ui.pages import build_pages
+from ui.auth_dialog import UsersDialog
 
 
 class MainWindow(QMainWindow):
-    def __init__(self, database, db_path):
+    logoutRequested = pyqtSignal()
+    exitRequested = pyqtSignal()
+
+    def __init__(self, database, db_path, current_user, auth):
         super().__init__()
         self.database = database
+        self.current_user = current_user
+        self.auth = auth
         self.nav_buttons = []
         self.setWindowTitle("خانه کتاب | HomeLib")
         self.resize(1320, 860)
@@ -54,7 +60,24 @@ class MainWindow(QMainWindow):
             self.nav_buttons.append(button)
 
         side.addStretch(1)
-        version = QLabel("HomeLib | نسخه ۱.۲.۲")
+        user_label = QLabel("کاربر: " + current_user["DisplayName"])
+        user_label.setObjectName("versionLabel")
+        user_label.setWordWrap(True)
+        user_label.setAlignment(Qt.AlignCenter)
+        side.addWidget(user_label)
+
+        if current_user["Role"] == "admin":
+            users_button = QPushButton("مدیریت کاربران")
+            users_button.setObjectName("navButton")
+            users_button.clicked.connect(self.manage_users)
+            side.addWidget(users_button)
+
+        switch_button = QPushButton("تغییر کاربر")
+        switch_button.setObjectName("navButton")
+        switch_button.clicked.connect(self.logoutRequested.emit)
+        side.addWidget(switch_button)
+
+        version = QLabel("HomeLib | نسخه ۱.۳.۰")
         version.setObjectName("versionLabel")
         version.setAlignment(Qt.AlignCenter)
         side.addWidget(version)
@@ -81,6 +104,13 @@ class MainWindow(QMainWindow):
             QCheckBox { color:#17334b; }
         """)
 
+    def manage_users(self):
+        if self.current_user["Role"] != "admin":
+            QMessageBox.warning(self, "دسترسی", "فقط مدیر سیستم می‌تواند حساب‌ها را مدیریت کند.")
+            return
+        dialog = UsersDialog(self.auth, self.current_user, self)
+        dialog.exec_()
+
     def activateMenu(self, index):
         for i, button in enumerate(self.nav_buttons):
             button.setProperty("active", i == index)
@@ -102,5 +132,6 @@ class MainWindow(QMainWindow):
                                       QMessageBox.Yes | QMessageBox.No, QMessageBox.No)
         if answer == QMessageBox.Yes:
             event.accept()
+            self.exitRequested.emit()
         else:
             event.ignore()
