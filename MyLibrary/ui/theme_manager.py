@@ -242,6 +242,12 @@ def dashboard_stylesheet(theme_id):
         QLabel#welcomeGreeting, QLabel#welcomeTitle, QLabel#brandLabel, QLabel#sectionHeading {
             color: #ffe4a3;
         }
+        QLabel#statIcon { font-size: 17px; }
+        QLabel#statValue { font-size: 19px; }
+        QLabel#statTitle { font-size: 10px; }
+        QLabel#quoteText { font-size: 14px; }
+        QLabel#digitalTime { font-size: 19px; }
+        QLabel#dateText { font-size: 11px; }
         """
     return stylesheet
 
