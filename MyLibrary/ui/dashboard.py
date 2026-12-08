@@ -218,10 +218,11 @@ class StatCard(QFrame):
 
 class Dashboard(QWidget):
 
-    def __init__(self, database, parent=None):
+    def __init__(self, database, parent=None, current_user=None):
         super().__init__(parent)
 
         self.db = database
+        self.current_user = current_user or {}
         self.theme_id = "classic"
 
         self.quote_manager = QuoteManager(database)
@@ -353,7 +354,15 @@ class Dashboard(QWidget):
         motto.setObjectName("welcomeSubtitle")
         motto.setAlignment(Qt.AlignCenter)
 
+        greeting_name = self.current_user.get("DisplayName", "").strip()
+        greeting_text = ("خوش آمدی، " + greeting_name + " عزیز!") if greeting_name else "به خانه کتاب خوش آمدید"
+        self.welcome_greeting = QLabel(greeting_text)
+        self.welcome_greeting.setObjectName("welcomeGreeting")
+        self.welcome_greeting.setAlignment(Qt.AlignCenter)
+        self.welcome_greeting.setWordWrap(True)
+
         title_box.addStretch(1)
+        title_box.addWidget(self.welcome_greeting)
         title_box.addWidget(title)
         title_box.addWidget(subtitle)
         title_box.addWidget(motto)
