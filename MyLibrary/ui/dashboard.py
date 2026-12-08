@@ -354,6 +354,14 @@ class Dashboard(QWidget):
             self.background_pixmap = QPixmap(str(BACKGROUND_PATH))
         self.analog_clock.apply_theme(theme_id)
         self.magic_wheel.setVisible(theme_id == "magic")
+        for card in (self.book_card, self.loan_card, self.reading_card, self.people_card):
+            card_layout = card.layout()
+            if theme_id == "magic":
+                card_layout.setContentsMargins(5, 5, 5, 5)
+                card_layout.setSpacing(2)
+            else:
+                card_layout.setContentsMargins(8, 12, 8, 12)
+                card_layout.setSpacing(5)
         if theme_id == "magic":
             self.analog_clock.setFixedSize(112, 112)
         else:
