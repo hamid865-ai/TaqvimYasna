@@ -54,32 +54,92 @@ CATALOG = [
     ("تاریخچه تقریباً همه‌چیز", "بیل برایسن", "سفری عمومی و طنزآمیز در تاریخ علم، از کیهان و زمین تا حیات و دانشمندان."),
 ]
 
+# Edition-specific data is included only where a retailer/catalog record identified
+# the exact Persian edition. Print numbers remain blank when not verified.
+DETAILS = {
+    "سووشون": {
+        "publisher": "خوارزمی", "year": 1404, "pages": 307,
+        "isbn": "9789644870057", "edition": "چاپ چهل‌ونهم",
+        "cover": "https://oxinbook.com/book/%D8%B3%D9%88%D9%88%D8%B4%D9%88%D9%86-%D8%B3%DB%8C%D9%85%DB%8C%D9%86-%D8%AF%D8%A7%D9%86%D8%B4%D9%88%D8%B1-%D9%86%D8%B4%D8%B1%D8%AE%D9%88%D8%A7%D8%B1%D8%B2%D9%85%DB%8C"
+    },
+    "سمفونی مردگان": {
+        "publisher": "ققنوس", "year": 1380, "pages": 350,
+        "isbn": "9789643113442",
+        "cover": "https://baranmarket.com/cdn/shop/files/Symphony_of_the_Dead_1024x1024.jpg?v=1757971295"
+    },
+    "چشم‌هایش": {
+        "publisher": "نگاه", "year": 1372, "pages": 272,
+        "isbn": "9789646736597",
+        "cover": "https://setare.com/files/1400/09/03/%D8%A7%D8%AE%D8%B1.jpg"
+    },
+    "چراغ‌ها را من خاموش می‌کنم": {
+        "publisher": "نشر مرکز", "year": 1400, "pages": 298,
+        "isbn": "9789643056568",
+        "cover": "https://taaghche.com/book/125631/%DA%86%D8%B1%D8%A7%D8%BA-%D9%87%D8%A7-%D8%B1%D8%A7-%D9%85%D9%86-%D8%AE%D8%A7%D9%85%D9%88%D8%B4-%D9%85%DB%8C-%DA%A9%D9%86%D9%85"
+    },
+    "دایی جان ناپلئون": {
+        "publisher": "فرهنگ معاصر", "year": 1396, "pages": 696,
+        "isbn": "9786001051197",
+        "cover": "https://static.wixstatic.com/media/9c37d8_7d7fce9b066842aaa476f956dd72b5b1~mv2_d_1716_2542_s_2.jpg/v1/fill/w_480%2Ch_534%2Cal_c%2Cq_80%2Cusm_0.66_1.00_0.01%2Cenc_avif%2Cquality_auto/9c37d8_7d7fce9b066842aaa476f956dd72b5b1~mv2_d_1716_2542_s_2.jpg"
+    },
+}
+
 def seed_catalog(database):
-    """Insert starter titles without overwriting user records; return inserted count."""
+    """Insert starter titles and fill only missing verified edition fields."""
     inserted = 0
     with database.session() as connection:
         for title, author, summary in CATALOG:
+            details = DETAILS.get(title, {})
             exists = connection.execute(
                 "SELECT BookID FROM Books WHERE Title=? COLLATE NOCASE LIMIT 1",
                 (title,)
             ).fetchone()
+            publisher_id = None
+            publisher_name = details.get("publisher")
+            if publisher_name:
+                pub = connection.execute(
+                    "SELECT PublisherID FROM Publishers WHERE PublisherName=?",
+                    (publisher_name,)
+                ).fetchone()
+                publisher_id = pub["PublisherID"] if pub else connection.execute(
+                    "INSERT INTO Publishers(PublisherName) VALUES(?)", (publisher_name,)
+                ).lastrowid
             if exists:
+                book_id = exists["BookID"]
+                current = connection.execute(
+                    "SELECT ISBN, PublisherID, PublicationYear, Edition, PageCount, CoverPath, Description "
+                    "FROM Books WHERE BookID=?", (book_id,)
+                ).fetchone()
+                updates = {}
+                for column, key in (("ISBN", "isbn"), ("PublicationYear", "year"),
+                                    ("Edition", "edition"), ("PageCount", "pages"),
+                                    ("CoverPath", "cover")):
+                    if not current[column] and details.get(key):
+                        updates[column] = details[key]
+                if not current["PublisherID"] and publisher_id:
+                    updates["PublisherID"] = publisher_id
+                if not current["Description"] and summary:
+                    updates["Description"] = summary
+                if updates:
+                    connection.execute(
+                        "UPDATE Books SET " + ", ".join('"{}"=?'.format(k) for k in updates) +
+                        " WHERE BookID=?", list(updates.values()) + [book_id]
+                    )
                 continue
             author_row = connection.execute(
                 "SELECT AuthorID FROM Authors WHERE FullName=? COLLATE NOCASE LIMIT 1",
                 (author,)
             ).fetchone()
-            if author_row:
-                author_id = author_row["AuthorID"]
-            else:
-                author_id = connection.execute(
-                    "INSERT INTO Authors(FullName) VALUES(?)", (author,)
-                ).lastrowid
+            author_id = author_row["AuthorID"] if author_row else connection.execute(
+                "INSERT INTO Authors(FullName) VALUES(?)", (author,)
+            ).lastrowid
             book_id = connection.execute(
                 """INSERT INTO Books
-                   (Title, Language, Description, Status)
-                   VALUES (?, 'فارسی', ?, 'available')""",
-                (title, summary)
+                   (Title, ISBN, PublisherID, PublicationYear, Edition, PageCount,
+                    Language, CoverPath, Description, Status)
+                   VALUES (?, ?, ?, ?, ?, ?, 'فارسی', ?, ?, 'available')""",
+                (title, details.get("isbn"), publisher_id, details.get("year"),
+                 details.get("edition"), details.get("pages"), details.get("cover"), summary)
             ).lastrowid
             connection.execute(
                 "INSERT INTO BookAuthors(BookID, AuthorID, Role) VALUES(?, ?, 'author')",
