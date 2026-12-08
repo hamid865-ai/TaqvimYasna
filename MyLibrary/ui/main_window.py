@@ -66,6 +66,7 @@ class MainWindow(QMainWindow):
         for title, page in build_pages(database, db_path, current_user):
             self.stack.addWidget(page)
             self.pages.append((title, page))
+        self.dashboard.magicGroupSelected.connect(self.open_magic_group)
 
         # Navigation is scrollable; account controls stay in a separate,
         # fixed footer so long menus cannot push the user section around.
@@ -218,6 +219,20 @@ class MainWindow(QMainWindow):
             elif not enabled and widget.property("homelibMagicShadow"):
                 widget.setGraphicsEffect(None)
                 widget.setProperty("homelibMagicShadow", False)
+
+    def open_magic_group(self, group_title):
+        """Open the first page in the selected dashboard wheel category."""
+        page_titles = {
+            "کتابخانه و اطلاعات پایه": "مدیریت کتاب‌ها",
+            "امانت و پیگیری": "امانت کتاب",
+            "مطالعه و ارزیابی": "مدیریت مطالعه",
+            "جستجو و ابزارها": "جستجوی پیشرفته",
+        }
+        target = page_titles.get(group_title)
+        for index, (title, page) in enumerate(self.pages):
+            if title == target:
+                self.activateMenu(index)
+                return
 
     def has_active_reading_session(self):
         for title, page in self.pages:
