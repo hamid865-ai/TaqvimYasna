@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-from PyQt5.QtWidgets import (QMainWindow, QWidget, QHBoxLayout, QVBoxLayout, QPushButton, QLabel, QStackedWidget, QMessageBox, QDialog, QComboBox, QGroupBox, QFrame, QGraphicsDropShadowEffect, QScrollArea, QSizePolicy)
+from PyQt5.QtWidgets import (QMainWindow, QWidget, QHBoxLayout, QVBoxLayout, QPushButton, QLabel, QStackedWidget, QMessageBox, QDialog, QComboBox, QGroupBox, QFrame, QGraphicsDropShadowEffect, QScrollArea, QSizePolicy, QToolButton)
 from PyQt5.QtGui import QColor
 from PyQt5.QtCore import Qt, pyqtSignal, QSettings
 from ui.dashboard import Dashboard
@@ -80,16 +80,74 @@ class MainWindow(QMainWindow):
         nav_layout.setContentsMargins(0, 4, 0, 4)
         nav_layout.setSpacing(7)
 
-        for index, (title, page) in enumerate(self.pages):
-            button = QPushButton(title)
-            button.setObjectName("navButton")
-            button.setCursor(Qt.PointingHandCursor)
-            button.setMinimumHeight(41)
-            button.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
-            button.setProperty("active", index == 0)
-            button.clicked.connect(lambda checked=False, i=index: self.activateMenu(i))
-            nav_layout.addWidget(button)
-            self.nav_buttons.append(button)
+        # Keep the dashboard visible and organize the remaining pages
+        # into compact, collapsible accordion groups.
+        dashboard_title, dashboard_page = self.pages[0]
+        dashboard_button = QPushButton(dashboard_title)
+        dashboard_button.setObjectName("navButton")
+        dashboard_button.setCursor(Qt.PointingHandCursor)
+        dashboard_button.setMinimumHeight(41)
+        dashboard_button.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
+        dashboard_button.setProperty("active", True)
+        dashboard_button.clicked.connect(lambda checked=False: self.activateMenu(0))
+        nav_layout.addWidget(dashboard_button)
+        self.nav_buttons.append(dashboard_button)
+
+        groups = [
+            ("کتابخانه و اطلاعات پایه", ["مدیریت کتاب‌ها", "نویسندگان و مترجمان", "دسته‌بندی و قفسه‌ها", "اشخاص"]),
+            ("امانت و پیگیری", ["امانت کتاب", "یادآوری‌ها"]),
+            ("مطالعه و ارزیابی", ["مدیریت مطالعه", "نقد و امتیاز کتاب‌ها", "آمار و رتبه‌بندی", "قرعه‌کشی کتاب"]),
+            ("جستجو و ابزارها", ["جستجوی پیشرفته", "گزارش‌ها", "سخن‌های کتابخانه", "تنظیمات"]),
+        ]
+        page_indices = {title: i for i, (title, page) in enumerate(self.pages)}
+        self.nav_groups = []
+        for group_title, page_titles in groups:
+            header = QToolButton()
+            header.setObjectName("navGroupHeader")
+            header.setText(group_title)
+            header.setToolButtonStyle(Qt.ToolButtonTextBesideIcon)
+            header.setArrowType(Qt.RightArrow)
+            header.setCheckable(True)
+            header.setChecked(False)
+            header.setCursor(Qt.PointingHandCursor)
+            header.setMinimumHeight(39)
+
+            group_box = QFrame()
+            group_box.setObjectName("navGroupPanel")
+            group_box.setVisible(False)
+            group_layout = QVBoxLayout(group_box)
+            group_layout.setContentsMargins(5, 5, 5, 5)
+            group_layout.setSpacing(5)
+
+            for page_title in page_titles:
+                if page_title not in page_indices:
+                    continue
+                index = page_indices[page_title]
+                button = QPushButton(page_title)
+                button.setObjectName("navButton")
+                button.setCursor(Qt.PointingHandCursor)
+                button.setMinimumHeight(38)
+                button.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
+                button.setProperty("active", False)
+                button.clicked.connect(lambda checked=False, i=index: self.activateMenu(i))
+                group_layout.addWidget(button)
+                self.nav_buttons.append(button)
+
+            def make_toggle(selected_header, selected_panel):
+                def toggle(checked):
+                    for other_header, other_panel in self.nav_groups:
+                        if other_header is not selected_header:
+                            other_header.setChecked(False)
+                            other_header.setArrowType(Qt.RightArrow)
+                            other_panel.setVisible(False)
+                    selected_panel.setVisible(checked)
+                    selected_header.setArrowType(Qt.DownArrow if checked else Qt.RightArrow)
+                return toggle
+
+            header.toggled.connect(make_toggle(header, group_box))
+            self.nav_groups.append((header, group_box))
+            nav_layout.addWidget(header)
+            nav_layout.addWidget(group_box)
 
         nav_layout.addStretch(1)
         nav_scroll.setWidget(nav_content)
