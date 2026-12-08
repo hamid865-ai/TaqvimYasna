@@ -60,7 +60,7 @@ DETAILS = {
     "سووشون": {
         "publisher": "خوارزمی", "year": 1404, "pages": 307,
         "isbn": "9789644870057", "edition": "چاپ چهل‌ونهم",
-        "cover": "https://oxinbook.com/book/%D8%B3%D9%88%D9%88%D8%B4%D9%88%D9%86-%D8%B3%DB%8C%D9%85%DB%8C%D9%86-%D8%AF%D8%A7%D9%86%D8%B4%D9%88%D8%B1-%D9%86%D8%B4%D8%B1%D8%AE%D9%88%D8%A7%D8%B1%D8%B2%D9%85%DB%8C"
+        "cover": "https://titigift.com/images/thumbs/0004942_-_550.jpeg"
     },
     "سمفونی مردگان": {
         "publisher": "ققنوس", "year": 1380, "pages": 350,
@@ -73,9 +73,9 @@ DETAILS = {
         "cover": "https://setare.com/files/1400/09/03/%D8%A7%D8%AE%D8%B1.jpg"
     },
     "چراغ‌ها را من خاموش می‌کنم": {
-        "publisher": "نشر مرکز", "year": 1400, "pages": 298,
-        "isbn": "9789643056568",
-        "cover": "https://taaghche.com/book/125631/%DA%86%D8%B1%D8%A7%D8%BA-%D9%87%D8%A7-%D8%B1%D8%A7-%D9%85%D9%86-%D8%AE%D8%A7%D9%85%D9%88%D8%B4-%D9%85%DB%8C-%DA%A9%D9%86%D9%85"
+        "publisher": "نشر مرکز", "year": 1396, "pages": 296,
+        "isbn": "9789643056568", "edition": "چاپ ۷۶",
+        "cover": "https://bookflix.ir/wp-content/uploads/2022/10/%DA%86%D8%B1%D8%A7%D8%BA%E2%80%8C%D9%87%D8%A7-%D8%B1%D8%A7-%D9%85%D9%86-%D8%AE%D8%A7%D9%85%D9%88%D8%B4-%D9%85%DB%8C%E2%80%8C%DA%A9%D9%86%D9%851.png"
     },
     "دایی جان ناپلئون": {
         "publisher": "فرهنگ معاصر", "year": 1396, "pages": 696,
