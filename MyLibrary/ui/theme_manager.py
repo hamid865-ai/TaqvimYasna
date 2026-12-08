@@ -33,7 +33,7 @@ THEMES = {
         "input": "#F8F0E2", "input_text": "#34283A", "table": "#F7F0E4",
         "table_alt": "#EDE2D0", "selection": "#D8BD83", "header": "#49354B",
         "header_text": "#F3D9A2", "surface": "rgba(27, 20, 34, 238)",
-        "background": str(ASSETS_DIR / "magical_library.svg"),
+        "background": str(ASSETS_DIR / "magic_hall_3d.svg"),
     },
 }
 
@@ -45,7 +45,7 @@ def get_theme(theme_id):
 def app_stylesheet(theme_id):
     t = get_theme(theme_id)
     background = t["background"].replace("\\", "/")
-    return """
+    stylesheet = """
     QWidget { font-family: 'Segoe UI', 'Tahoma'; font-size: 10pt; color: %(text)s; }
     QMainWindow, QWidget#central { background: %(window)s; }
     QStackedWidget {
@@ -125,6 +125,44 @@ def app_stylesheet(theme_id):
     QScrollArea { background: transparent; border: none; }
     QToolTip { color: %(text)s; background: %(panel)s; border: 1px solid %(accent)s; }
     """ % dict(t, background=background)
+    if theme_id == "magic":
+        stylesheet += """
+        QGroupBox {
+            background: qlineargradient(x1:0, y1:0, x2:0.9, y2:1,
+                stop:0 #46304e, stop:0.55 #302239, stop:1 #1c1729);
+            border: 1px solid #9a7958; border-top: 2px solid #e4c27e;
+            border-radius: 12px; padding: 16px 10px 10px 10px;
+        }
+        QGroupBox::title {
+            background: qlineargradient(x1:0, y1:0, x2:0, y2:1,
+                stop:0 #73533f, stop:1 #38273b);
+            color: #ffe4a3; border: 1px solid #d4ae69;
+            border-radius: 6px; padding: 3px 11px;
+        }
+        QFrame#contentCard, QFrame#statCard, QFrame#quoteCard, QFrame#datePanel {
+            background: qlineargradient(x1:0, y1:0, x2:1, y2:1,
+                stop:0 rgba(87, 61, 81, 242), stop:0.5 rgba(48, 34, 57, 242),
+                stop:1 rgba(25, 23, 42, 245));
+            border: 1px solid #a17b55; border-top: 2px solid #e6c47f;
+            border-radius: 14px;
+        }
+        QPushButton {
+            background: qlineargradient(x1:0, y1:0, x2:0, y2:1,
+                stop:0 #644653, stop:0.48 #3e2d43, stop:1 #241e32);
+            border: 1px solid #9a7958; border-bottom: 2px solid #d4ae69;
+            border-radius: 9px; padding: 8px 13px;
+        }
+        QPushButton:hover {
+            background: qlineargradient(x1:0, y1:0, x2:0, y2:1,
+                stop:0 #86604f, stop:1 #44304c);
+            border: 1px solid #ffe4a3;
+        }
+        QPushButton:pressed { background: #d4ae69; color: #211729; }
+        QTabWidget::pane { border: 1px solid #a17b55; border-radius: 9px; }
+        QTabBar::tab { border: 1px solid #806783; margin: 2px; }
+        QTabBar::tab:selected { background: #d4ae69; color: #211729; }
+        """
+    return stylesheet
 
 
 def dashboard_stylesheet(theme_id):
@@ -138,7 +176,7 @@ def dashboard_stylesheet(theme_id):
     else:
         panel = "rgba(5, 29, 51, 225)"
         date_panel = "rgba(5, 29, 51, 220)"
-    return """
+    stylesheet = """
     QWidget#dashboard { background: transparent; }
     QFrame#datePanel { background-color: %(date)s; border: 2px solid %(accent)s; border-radius: 17px; }
     QLabel#dateText { color: %(text)s; font-size: 13px; font-weight: bold; }
@@ -156,6 +194,20 @@ def dashboard_stylesheet(theme_id):
     QLabel#quoteAuthor, QLabel#footerText { font-size: 12px; }
     """ % {"date": date_panel, "panel": panel, "accent": t["accent"],
            "accent_text": t["accent_text"], "text": t["text"]}
+    if theme_id == "magic":
+        stylesheet += """
+        QFrame#datePanel, QFrame#statCard, QFrame#quoteCard {
+            background: qlineargradient(x1:0, y1:0, x2:1, y2:1,
+                stop:0 rgba(91, 62, 82, 238), stop:0.55 rgba(48, 34, 57, 240),
+                stop:1 rgba(22, 21, 39, 245));
+            border: 1px solid #a17b55; border-top: 2px solid #e6c47f;
+            border-radius: 16px;
+        }
+        QLabel#welcomeTitle, QLabel#brandLabel, QLabel#sectionHeading {
+            color: #ffe4a3;
+        }
+        """
+    return stylesheet
 
 
 def background_for_theme(theme_id):
