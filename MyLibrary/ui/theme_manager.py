@@ -216,6 +216,22 @@ def dashboard_stylesheet(theme_id):
            "accent_text": t["accent_text"], "text": t["text"]}
     if theme_id == "magic":
         stylesheet += """
+        QWidget#magicMenuWheel { background: transparent; }
+        QPushButton#magicWheelButton {
+            color: #ffe4a3;
+            background: qlineargradient(x1:0, y1:0, x2:0, y2:1,
+                stop:0 #765347, stop:0.52 #493448, stop:1 #241c30);
+            border: 2px solid #d4ae69;
+            border-radius: 12px;
+            padding: 5px;
+            font-size: 11px;
+            font-weight: bold;
+        }
+        QPushButton#magicWheelButton:hover {
+            color: #211729;
+            background: #f0cf88;
+            border: 2px solid #fff0bd;
+        }
         QFrame#datePanel, QFrame#statCard, QFrame#quoteCard {
             background: qlineargradient(x1:0, y1:0, x2:1, y2:1,
                 stop:0 rgba(91, 62, 82, 238), stop:0.55 rgba(48, 34, 57, 240),
