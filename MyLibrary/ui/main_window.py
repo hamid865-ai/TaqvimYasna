@@ -109,8 +109,11 @@ class MainWindow(QMainWindow):
             header = QToolButton()
             header.setObjectName("navGroupHeader")
             header.setText(group_title)
-            header.setLayoutDirection(Qt.RightToLeft)
+            # Keep the disclosure arrow on the left while the Persian label
+            # is aligned to the right edge of the button.
+            header.setLayoutDirection(Qt.LeftToRight)
             header.setToolButtonStyle(Qt.ToolButtonTextBesideIcon)
+            header.setStyleSheet("QToolButton { text-align: right; padding-left: 12px; padding-right: 10px; }")
             header.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
             header.setArrowType(Qt.RightArrow)
             header.setCheckable(True)
