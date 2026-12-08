@@ -115,6 +115,9 @@ jobs:
               assert window.dashboard.theme_id == "light"
               window.theme_selector.setCurrentIndex(2)
               assert window.dashboard.theme_id == "magic"
+              assert window.magic_effects.enabled
+              window.theme_selector.setCurrentIndex(0)
+              assert not window.magic_effects.enabled
               window.deleteLater()
               app.processEvents()
 
@@ -142,8 +145,8 @@ jobs:
       - name: Publish HomeLib release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: homelib-windows-v1.5.1
-          name: خانه کتاب | HomeLib 1.5.1
+          tag_name: homelib-windows-v1.6.0
+          name: خانه کتاب | HomeLib 1.6.0
           prerelease: false
           files: installer/HomeLib_Setup.exe
           body: |
@@ -151,6 +154,8 @@ jobs:
             - اصلاح کنتراست عنوان کادرها و فرم‌های ثبت/مدیریت کتاب در تم‌های تیره
             - پس‌زمینه تصویری متناسب با هر سه پوسته در صفحات برنامه
             - کارت‌ها، کادرها، ورودی‌ها و دکمه‌های خواناتر و گرافیکی‌تر
+            - بازطراحی سه‌بعدی تم جادویی با تالار فانتزی، نورپردازی و عمق بصری
+            - نشانگر چوب‌دستی اختصاصی و افکت ذرات و حلقه جادویی هنگام کلیک
             - سه پوسته قابل انتخاب: سرمه‌ای و طلایی، روشن و کتابخانه جادویی
             - انتخاب تصویر جلد از پوشه‌های ویندوز و کپی امن در پوشه Covers
             - نمایش فرم جزئیات کتاب با جلد، مشخصات و خلاصه با دابل‌کلیک
