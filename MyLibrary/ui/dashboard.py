@@ -2,13 +2,13 @@
 from datetime import datetime
 import math
 
-from PyQt5.QtCore import Qt, QTimer, QPointF
+from PyQt5.QtCore import Qt, QTimer, QPointF, pyqtSignal
 from PyQt5.QtGui import (
     QPixmap, QPainter, QPen, QBrush, QColor, QFont
 )
 from PyQt5.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QLabel,
-    QFrame, QGridLayout, QSizePolicy
+    QFrame, QGridLayout, QSizePolicy, QPushButton
 )
 
 from config import BACKGROUND_PATH
@@ -174,6 +174,78 @@ class AnalogClock(QWidget):
         painter.end()
 
 
+
+# --------------------------------------------------
+# چرخ منوی جادویی داشبورد
+# --------------------------------------------------
+
+class MagicMenuWheel(QWidget):
+    groupSelected = pyqtSignal(str)
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setObjectName("magicMenuWheel")
+        self.setMinimumHeight(205)
+        self.setMaximumHeight(225)
+        self.rotation = 0.0
+        self.buttons = []
+        self.labels = [
+            ("کتابخانه", "کتابخانه و اطلاعات پایه"),
+            ("امانت", "امانت و پیگیری"),
+            ("مطالعه", "مطالعه و ارزیابی"),
+            ("ابزارها", "جستجو و ابزارها"),
+        ]
+        for label, group in self.labels:
+            button = QPushButton(label, self)
+            button.setObjectName("magicWheelButton")
+            button.setCursor(Qt.PointingHandCursor)
+            button.setFixedSize(104, 42)
+            button.clicked.connect(
+                lambda checked=False, selected=group: self.groupSelected.emit(selected)
+            )
+            self.buttons.append(button)
+        self.timer = QTimer(self)
+        self.timer.timeout.connect(self.rotate_wheel)
+        self.timer.start(55)
+
+    def rotate_wheel(self):
+        self.rotation = (self.rotation + 0.35) % 360
+        self._position_buttons()
+        self.update()
+
+    def resizeEvent(self, event):
+        self._position_buttons()
+        super().resizeEvent(event)
+
+    def _position_buttons(self):
+        cx = self.width() / 2.0
+        cy = self.height() / 2.0
+        radius = min(78, max(58, self.width() * 0.19))
+        for index, button in enumerate(self.buttons):
+            angle = math.radians(self.rotation + index * 90 - 90)
+            x = cx + math.cos(angle) * radius - button.width() / 2
+            y = cy + math.sin(angle) * radius - button.height() / 2
+            button.move(int(x), int(y))
+            button.raise_()
+
+    def paintEvent(self, event):
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.Antialiasing)
+        cx, cy = self.width() / 2.0, self.height() / 2.0
+        radius = min(78, max(58, self.width() * 0.19))
+        painter.setPen(QPen(QColor("#d4ae69"), 2))
+        painter.setBrush(Qt.NoBrush)
+        painter.drawEllipse(QPointF(cx, cy), radius + 29, radius + 29)
+        painter.setPen(QPen(QColor(212, 174, 105, 110), 1, Qt.DashLine))
+        painter.drawEllipse(QPointF(cx, cy), radius - 25, radius - 25)
+        painter.setPen(QColor("#ffe4a3"))
+        painter.setFont(QFont("Tahoma", 10, QFont.Bold))
+        painter.drawText(int(cx - 65), int(cy - 14), 130, 28,
+                         Qt.AlignCenter, "منوی جادویی")
+        painter.end()
+
+
+
 # --------------------------------------------------
 # کارت آماری
 # --------------------------------------------------
@@ -212,6 +284,7 @@ class StatCard(QFrame):
 # --------------------------------------------------
 
 class Dashboard(QWidget):
+    magicGroupSelected = pyqtSignal(str)
 
     def __init__(self, database, parent=None, current_user=None):
         super().__init__(parent)
@@ -280,6 +353,12 @@ class Dashboard(QWidget):
         if self.background_pixmap.isNull() and theme_id == "classic":
             self.background_pixmap = QPixmap(str(BACKGROUND_PATH))
         self.analog_clock.apply_theme(theme_id)
+        self.magic_wheel.setVisible(theme_id == "magic")
+        if theme_id == "magic":
+            self.analog_clock.setFixedSize(112, 112)
+        else:
+            self.analog_clock.setMinimumSize(125, 125)
+            self.analog_clock.setMaximumSize(175, 175)
         self.setStyleSheet(dashboard_stylesheet(theme_id))
         self.update()
 
@@ -367,12 +446,17 @@ class Dashboard(QWidget):
 
         root.addLayout(header)
 
+        self.magic_wheel = MagicMenuWheel()
+        self.magic_wheel.groupSelected.connect(self.magicGroupSelected.emit)
+        root.addWidget(self.magic_wheel, 0, Qt.AlignHCenter)
+        self.magic_wheel.hide()
+
         # ----------------------------------------------
         # کارت های آماری
         # ----------------------------------------------
 
         stats = QGridLayout()
-        stats.setSpacing(10)
+        stats.setSpacing(6)
 
         self.book_card = StatCard(
             "کل کتاب‌ها", "▤"
@@ -400,7 +484,9 @@ class Dashboard(QWidget):
         for i, card in enumerate(cards):
             stats.addWidget(card, 0, i)
 
-        root.addLayout(stats)
+        self.stats_panel = QWidget()
+        self.stats_panel.setLayout(stats)
+        root.addWidget(self.stats_panel)
 
         # ----------------------------------------------
         # سخن روز
@@ -411,7 +497,7 @@ class Dashboard(QWidget):
 
         quote_layout = QVBoxLayout(quote_frame)
         quote_layout.setContentsMargins(
-            20, 12, 20, 12
+            14, 7, 14, 7
         )
 
         quote_heading = QLabel("✦  سخن روز  ✦")
@@ -437,7 +523,8 @@ class Dashboard(QWidget):
         quote_layout.addWidget(self.quote_author_label)
         quote_layout.addStretch(1)
 
-        root.addWidget(quote_frame, 1)
+        self.quote_frame = quote_frame
+        root.addWidget(quote_frame, 0)
 
         # ----------------------------------------------
         # پخش کننده موسیقی
