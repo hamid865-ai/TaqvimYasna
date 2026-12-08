@@ -48,6 +48,8 @@ def app_stylesheet(theme_id):
     stylesheet = """
     QWidget { font-family: 'Segoe UI', 'Tahoma'; font-size: 10pt; color: %(text)s; }
     QMainWindow, QWidget#central { background: %(window)s; }
+    QDialog { background-color: %(window)s; color: %(text)s; }
+    QDialog QLabel { color: %(text)s; }
     QStackedWidget {
         border-image: url("%(background)s") 0 0 0 0 stretch stretch;
         background-color: %(window)s;
@@ -71,7 +73,7 @@ def app_stylesheet(theme_id):
     QToolButton#navGroupHeader {
         background: %(panel_alt)s; color: %(accent_text)s;
         border: 1px solid %(accent)s; border-radius: 8px;
-        padding: 8px 10px; font-size: 11px; font-weight: bold;
+        padding: 7px 10px; font-size: 11px; font-weight: bold;
         text-align: right;
     }
     QToolButton#navGroupHeader:hover, QToolButton#navGroupHeader:checked {
@@ -117,9 +119,28 @@ def app_stylesheet(theme_id):
         background: %(header)s; color: %(header_text)s; padding: 8px;
         border: 1px solid %(border)s; font-weight: bold;
     }
-    QLineEdit, QTextEdit, QPlainTextEdit, QComboBox, QSpinBox, QDoubleSpinBox {
-        background: %(input)s; color: %(input_text)s; border: 1px solid %(border)s;
-        border-radius: 6px; padding: 7px; selection-background-color: %(selection)s;
+    QLineEdit, QTextEdit, QPlainTextEdit, QTextBrowser, QComboBox,
+    QSpinBox, QDoubleSpinBox, QDateEdit, QDateTimeEdit, QTimeEdit,
+    QListWidget, QTreeWidget, QTableView {
+        background: %(input)s; color: %(input_text)s;
+        border: 1px solid %(border)s; border-radius: 6px;
+        padding: 5px; selection-background-color: %(selection)s;
+        selection-color: %(input_text)s;
+    }
+    QTextBrowser { background: %(input)s; color: %(input_text)s; }
+    QComboBox QAbstractItemView {
+        background: %(input)s; color: %(input_text)s;
+        selection-background-color: %(selection)s;
+        selection-color: %(input_text)s;
+    }
+    QHeaderView::section { color: %(header_text)s; }
+    QTableWidget::item { color: %(input_text)s; }
+    QTableWidget QTableCornerButton::section {
+        background: %(header)s; border: 1px solid %(border)s;
+    }
+    QLineEdit:disabled, QTextEdit:disabled, QComboBox:disabled,
+    QSpinBox:disabled, QDoubleSpinBox:disabled {
+        color: %(muted)s; background: %(panel_alt)s;
     }
     QLineEdit:focus, QTextEdit:focus, QComboBox:focus, QSpinBox:focus {
         border: 2px solid %(accent)s; padding: 6px;
@@ -142,6 +163,8 @@ def app_stylesheet(theme_id):
         selection-background-color: %(selection)s;
     }
     QScrollArea { background: transparent; border: none; }
+    QScrollBar:vertical { width: 0px; background: transparent; }
+    QScrollBar:horizontal { height: 0px; background: transparent; }
     QToolTip { color: %(text)s; background: %(panel)s; border: 1px solid %(accent)s; }
     """ % dict(t, background=background)
     if theme_id == "magic":
