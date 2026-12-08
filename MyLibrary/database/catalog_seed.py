@@ -80,7 +80,7 @@ DETAILS = {
     "دایی جان ناپلئون": {
         "publisher": "فرهنگ معاصر", "year": 1396, "pages": 700,
         "isbn": "9786001051197", "edition": "چاپ ۱",
-        "cover": "https://static.wixstatic.com/media/9c37d8_7d7fce9b066842aaa476f956dd72b5b1~mv2_d_1716_2542_s_2.jpg/v1/fill/w_480%2Ch_534%2Cal_c%2Cq_80%2Cusm_0.66_1.00_0.01%2Cenc_avif%2Cquality_auto/9c37d8_7d7fce9b066842aaa476f956dd72b5b1~mv2_d_1716_2542_s_2.jpg"
+        "cover": "https://covers.openlibrary.org/b/isbn/9786001051197-L.jpg"
     },
     "جای خالی سلوچ": {
         "publisher": "نشر چشمه", "year": 1400, "pages": 410,
