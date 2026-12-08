@@ -33,7 +33,7 @@ jobs:
         run: |
           python -m pip install --upgrade "pip<25"
           python -m pip install -r (Join-Path $env:APP_SOURCE "requirements.txt")
-          python -m pip install "PyInstaller==5.13.2" "Pillow==10.4.0"
+          python -m pip install "PyInstaller==5.13.2" "Pillow==10.4.0" "openpyxl==3.1.5"
       - name: Generate HomeLib icon
         shell: pwsh
         run: |
@@ -95,6 +95,9 @@ jobs:
           with tempfile.TemporaryDirectory() as temp_dir:
               db_path = Path(temp_dir) / "test.db"
               database = Database(db_path, root / "database" / "schema.sql")
+              seeded_count = database.scalar("SELECT COUNT(*) FROM Books")
+              if seeded_count != 500:
+                  raise RuntimeError("Expected 500 starter books, found {}".format(seeded_count))
               auth = AuthService(database)
               user = auth.create_user("testuser", "Test User", "secret123", "admin")
 
@@ -135,22 +138,37 @@ jobs:
           & $iscc "/DSourceDir=$env:GITHUB_WORKSPACE\dist\HomeLib" "/DIconPath=$env:APP_SOURCE\icon.ico" "/DOutputDir=$out" "MyLibrary\WindowsInstaller.iss"
           if ($LASTEXITCODE -ne 0) { throw "Inno Setup failed." }
           if (!(Test-Path (Join-Path $out "HomeLib_Setup.exe"))) { throw "HomeLib_Setup.exe was not created." }
-      - name: Upload HomeLib installer
+      - name: Generate editable 500-book Excel workbook
+        shell: pwsh
+        run: |
+          Set-Location $env:APP_SOURCE
+          python build/export_catalog_xlsx.py --output (Join-Path $env:GITHUB_WORKSPACE "installer\HomeLib_500_Books.xlsx")
+      - name: Upload HomeLib installer and catalog
         uses: actions/upload-artifact@v4
         with:
-          name: HomeLib-Windows-Setup
-          path: installer/HomeLib_Setup.exe
+          name: HomeLib-Windows-Setup-and-Catalog
+          path: |
+            installer/HomeLib_Setup.exe
+            installer/HomeLib_500_Books.xlsx
           if-no-files-found: error
           retention-days: 30
       - name: Publish HomeLib release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: homelib-windows-v1.6.2
-          name: خانه کتاب | HomeLib 1.6.2
+          tag_name: homelib-windows-v1.6.3
+          name: خانه کتاب | HomeLib 1.6.3
           prerelease: false
-          files: installer/HomeLib_Setup.exe
+          files: |
+            installer/HomeLib_Setup.exe
+            installer/HomeLib_500_Books.xlsx
           body: |
-            نسخه نصب ویندوز «خانه کتاب | HomeLib» (1.6.2).
+            نسخه نصب ویندوز «خانه کتاب | HomeLib» (1.6.3).
+            - فهرست آغازین ۵۰۰ کتاب فارسی و ترجمه‌شده، با اطلاعات قابل ویرایش
+            - ورود کتاب‌ها و دسته‌بندی‌ها در اولین راه‌اندازی، بدون بازنویسی کتاب‌های شخصی موجود
+            - فایل Excel قابل ویرایش شامل ۵۰۰ رکورد
+            - عدم کپی جلدها و متن معرفی فروشگاه‌ها؛ امکان افزودن جلد و ویرایش اطلاعات در نرم‌افزار
+            - چرخش واضح‌تر و قابل مشاهده منوی هاگوارتز؛ رنگ‌ها و تم‌های موجود حفظ شده‌اند
+            - نشانگر چوب‌دستی و افکت جادویی موجود حفظ شده‌اند
             - پیام خوشامدگویی شخصی‌سازی‌شده در بالای داشبورد
             - بازچینی ستون کناری؛ منوی قابل پیمایش و بخش ثابت و جداگانه نام کاربر و عملیات حساب
             - اصلاح کنتراست عنوان کادرها و فرم‌های ثبت/مدیریت کتاب در تم‌های تیره
