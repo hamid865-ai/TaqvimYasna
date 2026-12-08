@@ -28,6 +28,10 @@ class Database:
             connection.executescript(schema)
             self._migrate(connection)
             connection.commit()
+        # Add the bundled Persian starter catalog without replacing or editing
+        # any existing user-owned book records.
+        from database.catalog_seed import seed_catalog
+        seed_catalog(self)
 
     @staticmethod
     def _columns(connection, table):
