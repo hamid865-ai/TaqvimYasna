@@ -109,6 +109,11 @@ def seed_catalog(database):
             # Never alter a pre-existing user record, even when its title matches.
             if exists:
                 continue
+            known_isbn = details.get("isbn")
+            if known_isbn and connection.execute(
+                "SELECT BookID FROM Books WHERE ISBN=? LIMIT 1", (known_isbn,)
+            ).fetchone():
+                continue
             publisher_id = None
             publisher_name = details.get("publisher")
             if publisher_name:
