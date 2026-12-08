@@ -1,5 +1,6 @@
 
 from datetime import datetime
+import math
 
 from PyQt5.QtCore import Qt, QTimer, QPointF
 from PyQt5.QtGui import (
@@ -112,24 +113,18 @@ class AnalogClock(QWidget):
 
             painter.restore()
 
-        # اعداد ساعت
+        # اعداد ساعت: موقعیت‌دهی روی محیط دایره و نگه‌داشتن جهت نوشته‌ها
         painter.setPen(QColor(theme["accent_text"]))
-        painter.setFont(QFont("Tahoma", 12, QFont.Bold))
-
+        painter.setFont(QFont("Tahoma", 11, QFont.Bold))
+        number_radius = 74
         for number in range(1, 13):
-
-            angle = number * 30
-
-            painter.save()
-            painter.rotate(angle)
-
+            angle = math.radians(number * 30 - 90)
+            cx = math.cos(angle) * number_radius
+            cy = math.sin(angle) * number_radius
             painter.drawText(
-                -12, -62, 24, 24,
-                Qt.AlignCenter,
-                to_persian_digits(number)
+                int(cx - 11), int(cy - 11), 22, 22,
+                Qt.AlignCenter, to_persian_digits(number)
             )
-
-            painter.restore()
 
         # محاسبه زاویه عقربه ها
         second = now.second
