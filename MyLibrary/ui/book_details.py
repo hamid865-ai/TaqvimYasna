@@ -4,6 +4,7 @@ import hashlib
 from pathlib import Path
 from PyQt5.QtCore import Qt, QUrl, QThread, pyqtSignal
 from PyQt5.QtGui import QPixmap
+from PyQt5.QtNetwork import QNetworkAccessManager, QNetworkRequest
 from PyQt5.QtWidgets import (
     QDialog, QVBoxLayout, QHBoxLayout, QLabel, QTextBrowser,
     QPushButton, QMessageBox, QComboBox
@@ -49,13 +50,21 @@ class BookDetailsDialog(QDialog):
         self.cover.setFixedSize(220, 310)
         self.cover.setAlignment(Qt.AlignCenter)
         self.cover.setStyleSheet("background:#e8e4dc;border:1px solid #c8bda8;border-radius:8px;")
-        cover_path = Path(book.get("CoverPath") or "")
+        cover_value = str(book.get("CoverPath") or "").strip()
         has_cover = False
-        if cover_path.is_file():
-            pix = QPixmap(str(cover_path))
-            if not pix.isNull():
-                self.cover.setPixmap(pix.scaled(self.cover.size(), Qt.KeepAspectRatio, Qt.SmoothTransformation))
-                has_cover = True
+        if cover_value.lower().startswith(("http://", "https://")):
+            self.cover.setText("در حال دریافت تصویر جلد...")
+            self.cover_network = QNetworkAccessManager(self)
+            self.cover_network.finished.connect(self._cover_downloaded)
+            self.cover_network.get(QNetworkRequest(QUrl(cover_value)))
+            has_cover = True
+        else:
+            cover_path = Path(cover_value)
+            if cover_path.is_file():
+                pix = QPixmap(str(cover_path))
+                if not pix.isNull():
+                    self.cover.setPixmap(pix.scaled(self.cover.size(), Qt.KeepAspectRatio, Qt.SmoothTransformation))
+                    has_cover = True
         if not has_cover:
             self.cover.setText("تصویر جلد ثبت نشده است")
         top.addWidget(self.cover)
@@ -115,6 +124,21 @@ class BookDetailsDialog(QDialog):
         controls.addWidget(close)
         root.addLayout(controls)
         self.player.stateChanged.connect(self._player_state)
+
+    def _cover_downloaded(self, reply):
+        try:
+            if reply.error():
+                self.cover.setText("دریافت جلد ممکن نشد")
+                return
+            pix = QPixmap()
+            if pix.loadFromData(bytes(reply.readAll())):
+                self.cover.setPixmap(pix.scaled(
+                    self.cover.size(), Qt.KeepAspectRatio, Qt.SmoothTransformation
+                ))
+            else:
+                self.cover.setText("تصویر جلد معتبر نیست")
+        finally:
+            reply.deleteLater()
 
     def _speech_text(self):
         return self.speech_text
