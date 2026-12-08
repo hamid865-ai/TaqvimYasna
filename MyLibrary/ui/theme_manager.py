@@ -67,6 +67,12 @@ def app_stylesheet(theme_id):
     QPushButton#navButton[active="true"] {
         background: %(accent)s; color: %(sidebar)s; border: 2px solid %(accent_text)s;
     }
+    QWidget#navContent { background: transparent; }
+    QScrollArea#navScroll { background: transparent; border: none; }
+    QFrame#accountPanel {
+        background: %(panel_alt)s; border: 1px solid %(accent)s; border-radius: 10px;
+    }
+    QLabel#accountName { color: %(accent_text)s; font-size: 12px; font-weight: bold; padding: 4px; }
     QLabel#versionLabel, QLabel#mutedLabel { color: %(muted)s; font-size: 10px; }
     QLabel#pageTitle {
         color: %(accent_text)s; background: %(surface)s; border: 1px solid %(border)s;
@@ -181,7 +187,7 @@ def dashboard_stylesheet(theme_id):
     QFrame#datePanel { background-color: %(date)s; border: 2px solid %(accent)s; border-radius: 17px; }
     QLabel#dateText { color: %(text)s; font-size: 13px; font-weight: bold; }
     QLabel#digitalTime { color: %(accent_text)s; font-size: 25px; font-weight: bold; }
-    QLabel#welcomeTitle { color: %(accent_text)s; font-size: 27px; font-weight: bold; }
+    QLabel#welcomeGreeting { color: %(text)s; font-size: 15px; font-weight: bold; padding: 5px; }\n    QLabel#welcomeTitle { color: %(accent_text)s; font-size: 27px; font-weight: bold; }
     QLabel#brandLabel { color: %(accent_text)s; font-size: 17px; font-weight: bold; }
     QLabel#welcomeSubtitle { color: %(text)s; font-size: 12px; }
     QFrame#statCard, QFrame#quoteCard { background-color: %(panel)s; border: 2px solid %(accent)s; border-radius: 17px; }
@@ -203,7 +209,7 @@ def dashboard_stylesheet(theme_id):
             border: 1px solid #a17b55; border-top: 2px solid #e6c47f;
             border-radius: 16px;
         }
-        QLabel#welcomeTitle, QLabel#brandLabel, QLabel#sectionHeading {
+        QLabel#welcomeGreeting, QLabel#welcomeTitle, QLabel#brandLabel, QLabel#sectionHeading {
             color: #ffe4a3;
         }
         """
