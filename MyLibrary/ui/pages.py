@@ -26,10 +26,16 @@ class EditDialog(QDialog):
         self.record = record or {}
         self.controls = {}
         self.setWindowTitle(title)
-        self.setMinimumWidth(440)
+        self.setMinimumWidth(520)
         self.setLayoutDirection(Qt.RightToLeft)
         outer = QVBoxLayout(self)
+        outer.setContentsMargins(14, 12, 14, 12)
+        outer.setSpacing(8)
         form = QFormLayout()
+        form.setContentsMargins(2, 2, 2, 2)
+        form.setHorizontalSpacing(12)
+        form.setVerticalSpacing(5)
+        form.setLabelAlignment(Qt.AlignRight | Qt.AlignVCenter)
         for spec in specs:
             key, label, kind = spec[:3]
             w = self.make_control(spec)
@@ -42,6 +48,13 @@ class EditDialog(QDialog):
         cancel.clicked.connect(self.reject)
         row.addWidget(ok); row.addWidget(cancel)
         outer.addLayout(row)
+        self.adjustSize()
+        self.setMaximumHeight(self.sizeHint().height() + 8)
+
+    def _compact_control(self, widget, height=30):
+        widget.setMinimumHeight(height)
+        widget.setMaximumHeight(height)
+        return widget
 
     def make_control(self, s):
         key, label, kind = s[:3]
@@ -52,7 +65,7 @@ class EditDialog(QDialog):
                 w.addItem(label, stored)
             idx = w.findData(v)
             if idx >= 0: w.setCurrentIndex(idx)
-            return w
+            return self._compact_control(w)
         if kind == "fk":
             w = QComboBox()
             w.addItem("— انتخاب —", None)
@@ -62,13 +75,19 @@ class EditDialog(QDialog):
             for r in rows: w.addItem(val(r[1]), r[0])
             idx = w.findData(v)
             if idx >= 0: w.setCurrentIndex(idx)
-            return w
+            return self._compact_control(w)
         if kind == "bool":
             w = QCheckBox("فعال")
             w.setChecked(bool(v) if v is not None else True)
+            w.setMinimumHeight(26)
+            w.setMaximumHeight(28)
             return w
         if kind == "memo":
-            w = QTextEdit(); w.setMaximumHeight(100); w.setPlainText(val(v)); return w
+            w = QTextEdit()
+            w.setMinimumHeight(54)
+            w.setMaximumHeight(66)
+            w.setPlainText(val(v))
+            return w
         if kind == "cover":
             w = QWidget()
             row = QHBoxLayout(w)
@@ -97,14 +116,16 @@ class EditDialog(QDialog):
             row.addWidget(path_edit, 1)
             row.addWidget(browse)
             w.path_edit = path_edit
-            return w
+            return self._compact_control(w, 32)
         if kind == "int":
-            w = QSpinBox(); w.setRange(0, 999999999); w.setValue(int(v or 0)); return w
+            w = QSpinBox(); w.setRange(0, 999999999); w.setValue(int(v or 0))
+            return self._compact_control(w)
         if kind == "float":
-            w = QDoubleSpinBox(); w.setRange(0, 999999999); w.setDecimals(2); w.setValue(float(v or 0)); return w
+            w = QDoubleSpinBox(); w.setRange(0, 999999999); w.setDecimals(2); w.setValue(float(v or 0))
+            return self._compact_control(w)
         w = QLineEdit(val(v))
         if kind == "date": w.setPlaceholderText("YYYY-MM-DD")
-        return w
+        return self._compact_control(w)
 
     def values(self):
         out = {}
