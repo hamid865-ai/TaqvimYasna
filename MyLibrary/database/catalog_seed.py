@@ -68,8 +68,8 @@ DETAILS = {
         "cover": "https://baranmarket.com/cdn/shop/files/Symphony_of_the_Dead_1024x1024.jpg?v=1757971295"
     },
     "چشم‌هایش": {
-        "publisher": "نگاه", "year": 1372, "pages": 272,
-        "isbn": "9789646736597",
+        "publisher": "نگاه", "year": 1398, "pages": 272,
+        "isbn": "9789646736597", "edition": "چاپ ۳۴",
         "cover": "https://setare.com/files/1400/09/03/%D8%A7%D8%AE%D8%B1.jpg"
     },
     "چراغ‌ها را من خاموش می‌کنم": {
@@ -78,9 +78,19 @@ DETAILS = {
         "cover": "https://bookflix.ir/wp-content/uploads/2022/10/%DA%86%D8%B1%D8%A7%D8%BA%E2%80%8C%D9%87%D8%A7-%D8%B1%D8%A7-%D9%85%D9%86-%D8%AE%D8%A7%D9%85%D9%88%D8%B4-%D9%85%DB%8C%E2%80%8C%DA%A9%D9%86%D9%851.png"
     },
     "دایی جان ناپلئون": {
-        "publisher": "فرهنگ معاصر", "year": 1396, "pages": 696,
-        "isbn": "9786001051197",
+        "publisher": "فرهنگ معاصر", "year": 1396, "pages": 700,
+        "isbn": "9786001051197", "edition": "چاپ ۱",
         "cover": "https://static.wixstatic.com/media/9c37d8_7d7fce9b066842aaa476f956dd72b5b1~mv2_d_1716_2542_s_2.jpg/v1/fill/w_480%2Ch_534%2Cal_c%2Cq_80%2Cusm_0.66_1.00_0.01%2Cenc_avif%2Cquality_auto/9c37d8_7d7fce9b066842aaa476f956dd72b5b1~mv2_d_1716_2542_s_2.jpg"
+    },
+    "جای خالی سلوچ": {
+        "publisher": "نشر چشمه", "year": 1400, "pages": 410,
+        "isbn": "9789646194267", "edition": "چاپ ۴۴",
+        "cover": "https://covers.openlibrary.org/b/isbn/9789646194267-L.jpg"
+    },
+    "بوف کور": {
+        "publisher": "سیمرغ", "year": 1372, "pages": 112,
+        "edition": "چاپ ۱",
+        "cover": "https://m.media-amazon.com/images/S/compressed.photo.goodreads.com/books/1721711004i/1907184.jpg"
     },
 }
 
