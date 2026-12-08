@@ -104,6 +104,9 @@ def seed_catalog(database):
                 "SELECT BookID FROM Books WHERE Title=? COLLATE NOCASE LIMIT 1",
                 (title,)
             ).fetchone()
+            # Never alter a pre-existing user record, even when its title matches.
+            if exists:
+                continue
             publisher_id = None
             publisher_name = details.get("publisher")
             if publisher_name:
@@ -114,28 +117,6 @@ def seed_catalog(database):
                 publisher_id = pub["PublisherID"] if pub else connection.execute(
                     "INSERT INTO Publishers(PublisherName) VALUES(?)", (publisher_name,)
                 ).lastrowid
-            if exists:
-                book_id = exists["BookID"]
-                current = connection.execute(
-                    "SELECT ISBN, PublisherID, PublicationYear, Edition, PageCount, CoverPath, Description "
-                    "FROM Books WHERE BookID=?", (book_id,)
-                ).fetchone()
-                updates = {}
-                for column, key in (("ISBN", "isbn"), ("PublicationYear", "year"),
-                                    ("Edition", "edition"), ("PageCount", "pages"),
-                                    ("CoverPath", "cover")):
-                    if not current[column] and details.get(key):
-                        updates[column] = details[key]
-                if not current["PublisherID"] and publisher_id:
-                    updates["PublisherID"] = publisher_id
-                if not current["Description"] and summary:
-                    updates["Description"] = summary
-                if updates:
-                    connection.execute(
-                        "UPDATE Books SET " + ", ".join('"{}"=?'.format(k) for k in updates) +
-                        " WHERE BookID=?", list(updates.values()) + [book_id]
-                    )
-                continue
             author_row = connection.execute(
                 "SELECT AuthorID FROM Authors WHERE FullName=? COLLATE NOCASE LIMIT 1",
                 (author,)
