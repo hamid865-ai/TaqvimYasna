@@ -1,10 +1,12 @@
 # -*- coding: utf-8 -*-
-from PyQt5.QtWidgets import QMainWindow, QWidget, QHBoxLayout, QVBoxLayout, QPushButton, QLabel, QStackedWidget, QMessageBox, QDialog, QComboBox
+from PyQt5.QtWidgets import (QMainWindow, QWidget, QHBoxLayout, QVBoxLayout, QPushButton, QLabel, QStackedWidget, QMessageBox, QDialog, QComboBox, QGroupBox, QFrame, QGraphicsDropShadowEffect)
+from PyQt5.QtGui import QColor
 from PyQt5.QtCore import Qt, pyqtSignal, QSettings
 from ui.dashboard import Dashboard
 from ui.pages import build_pages
 from ui.auth_dialog import UsersDialog
 from ui.theme_manager import THEMES, app_stylesheet
+from ui.magic_effects import MagicEffects
 
 
 class MainWindow(QMainWindow):
@@ -100,6 +102,7 @@ class MainWindow(QMainWindow):
         outer.addWidget(sidebar)
         outer.addWidget(self.stack, 1)
 
+        self.magic_effects = MagicEffects(self)
         self.apply_theme(self.theme_selector.currentData())
 
 
@@ -110,8 +113,27 @@ class MainWindow(QMainWindow):
         self.current_theme = theme_id
         QSettings("HomeLib", "HomeLib").setValue("appearance/theme", theme_id)
         self.setStyleSheet(app_stylesheet(theme_id))
+        self._apply_magic_depth(theme_id == "magic")
+        if hasattr(self, "magic_effects"):
+            self.magic_effects.set_enabled(theme_id == "magic")
         if hasattr(self, "dashboard"):
             self.dashboard.apply_theme(theme_id)
+
+    def _apply_magic_depth(self, enabled):
+        """Give magical-theme cards and controls a subtle raised 3D finish."""
+        targets = {"contentCard", "statCard", "quoteCard", "datePanel", "navButton"}
+        for widget in self.findChildren(QWidget):
+            should_raise = widget.objectName() in targets
+            if enabled and should_raise and not widget.property("homelibMagicShadow"):
+                effect = QGraphicsDropShadowEffect(widget)
+                effect.setBlurRadius(22 if not isinstance(widget, QPushButton) else 13)
+                effect.setOffset(0, 5 if not isinstance(widget, QPushButton) else 3)
+                effect.setColor(QColor(0, 0, 0, 175))
+                widget.setGraphicsEffect(effect)
+                widget.setProperty("homelibMagicShadow", True)
+            elif not enabled and widget.property("homelibMagicShadow"):
+                widget.setGraphicsEffect(None)
+                widget.setProperty("homelibMagicShadow", False)
 
     def has_active_reading_session(self):
         for title, page in self.pages:
@@ -156,11 +178,15 @@ class MainWindow(QMainWindow):
             event.ignore()
             return
         if getattr(self, "allow_logout_close", False):
+            if hasattr(self, "magic_effects"):
+                self.magic_effects.shutdown()
             event.accept()
             return
         answer = QMessageBox.question(self, "خروج", "از برنامه خارج می‌شوید؟",
                                       QMessageBox.Yes | QMessageBox.No, QMessageBox.No)
         if answer == QMessageBox.Yes:
+            if hasattr(self, "magic_effects"):
+                self.magic_effects.shutdown()
             event.accept()
             self.exitRequested.emit()
         else:
