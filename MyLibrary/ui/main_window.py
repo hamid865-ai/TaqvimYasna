@@ -191,7 +191,7 @@ class MainWindow(QMainWindow):
         account_layout.addWidget(switch_button)
         side.addWidget(account_panel)
 
-        version = QLabel("HomeLib | نسخه ۱.۶.۱")
+        version = QLabel("HomeLib | نسخه ۱.۶.۲")
         version.setObjectName("versionLabel")
         version.setAlignment(Qt.AlignCenter)
         side.addWidget(version)
