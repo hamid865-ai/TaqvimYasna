@@ -187,7 +187,8 @@ def dashboard_stylesheet(theme_id):
     QFrame#datePanel { background-color: %(date)s; border: 2px solid %(accent)s; border-radius: 17px; }
     QLabel#dateText { color: %(text)s; font-size: 13px; font-weight: bold; }
     QLabel#digitalTime { color: %(accent_text)s; font-size: 25px; font-weight: bold; }
-    QLabel#welcomeGreeting { color: %(text)s; font-size: 15px; font-weight: bold; padding: 5px; }\n    QLabel#welcomeTitle { color: %(accent_text)s; font-size: 27px; font-weight: bold; }
+    QLabel#welcomeGreeting { color: %(text)s; font-size: 15px; font-weight: bold; padding: 5px; }
+    QLabel#welcomeTitle { color: %(accent_text)s; font-size: 27px; font-weight: bold; }
     QLabel#brandLabel { color: %(accent_text)s; font-size: 17px; font-weight: bold; }
     QLabel#welcomeSubtitle { color: %(text)s; font-size: 12px; }
     QFrame#statCard, QFrame#quoteCard { background-color: %(panel)s; border: 2px solid %(accent)s; border-radius: 17px; }
