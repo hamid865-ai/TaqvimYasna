@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-from PyQt5.QtWidgets import (QMainWindow, QWidget, QHBoxLayout, QVBoxLayout, QPushButton, QLabel, QStackedWidget, QMessageBox, QDialog, QComboBox, QGroupBox, QFrame, QGraphicsDropShadowEffect)
+from PyQt5.QtWidgets import (QMainWindow, QWidget, QHBoxLayout, QVBoxLayout, QPushButton, QLabel, QStackedWidget, QMessageBox, QDialog, QComboBox, QGroupBox, QFrame, QGraphicsDropShadowEffect, QScrollArea, QSizePolicy)
 from PyQt5.QtGui import QColor
 from PyQt5.QtCore import Qt, pyqtSignal, QSettings
 from ui.dashboard import Dashboard
@@ -60,42 +60,68 @@ class MainWindow(QMainWindow):
         side.addSpacing(8)
 
         self.stack = QStackedWidget()
-        self.dashboard = Dashboard(database)
+        self.dashboard = Dashboard(database, current_user=current_user)
         self.stack.addWidget(self.dashboard)
         self.pages = [("داشبورد", self.dashboard)]
         for title, page in build_pages(database, db_path, current_user):
             self.stack.addWidget(page)
             self.pages.append((title, page))
 
+        # Navigation is scrollable; account controls stay in a separate,
+        # fixed footer so long menus cannot push the user section around.
+        nav_scroll = QScrollArea()
+        nav_scroll.setObjectName("navScroll")
+        nav_scroll.setWidgetResizable(True)
+        nav_scroll.setFrameShape(QFrame.NoFrame)
+        nav_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        nav_content = QWidget()
+        nav_content.setObjectName("navContent")
+        nav_layout = QVBoxLayout(nav_content)
+        nav_layout.setContentsMargins(0, 4, 0, 4)
+        nav_layout.setSpacing(7)
+
         for index, (title, page) in enumerate(self.pages):
             button = QPushButton(title)
             button.setObjectName("navButton")
             button.setCursor(Qt.PointingHandCursor)
-            button.setMinimumHeight(39)
+            button.setMinimumHeight(41)
+            button.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
             button.setProperty("active", index == 0)
             button.clicked.connect(lambda checked=False, i=index: self.activateMenu(i))
-            side.addWidget(button)
+            nav_layout.addWidget(button)
             self.nav_buttons.append(button)
 
-        side.addStretch(1)
-        user_label = QLabel("کاربر: " + current_user["DisplayName"])
-        user_label.setObjectName("versionLabel")
+        nav_layout.addStretch(1)
+        nav_scroll.setWidget(nav_content)
+        side.addWidget(nav_scroll, 1)
+
+        account_panel = QFrame()
+        account_panel.setObjectName("accountPanel")
+        account_layout = QVBoxLayout(account_panel)
+        account_layout.setContentsMargins(8, 9, 8, 9)
+        account_layout.setSpacing(6)
+
+        user_label = QLabel("👤  " + current_user["DisplayName"])
+        user_label.setObjectName("accountName")
         user_label.setWordWrap(True)
         user_label.setAlignment(Qt.AlignCenter)
-        side.addWidget(user_label)
+        account_layout.addWidget(user_label)
 
         if current_user["Role"] == "admin":
             users_button = QPushButton("مدیریت کاربران")
             users_button.setObjectName("navButton")
+            users_button.setMinimumHeight(36)
             users_button.clicked.connect(self.manage_users)
-            side.addWidget(users_button)
+            account_layout.addWidget(users_button)
 
         switch_button = QPushButton("تغییر کاربر")
         switch_button.setObjectName("navButton")
+        switch_button.setMinimumHeight(36)
         switch_button.clicked.connect(self.request_logout)
-        side.addWidget(switch_button)
+        account_layout.addWidget(switch_button)
+        side.addWidget(account_panel)
 
-        version = QLabel("HomeLib | نسخه ۱.۵.۱")
+        version = QLabel("HomeLib | نسخه ۱.۶.۱")
         version.setObjectName("versionLabel")
         version.setAlignment(Qt.AlignCenter)
         side.addWidget(version)
