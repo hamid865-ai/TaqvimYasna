@@ -97,7 +97,7 @@ DETAILS = {
 }
 
 def seed_catalog(database):
-    """Insert starter titles and fill only missing verified edition fields."""
+    """Seed 51 curated titles plus 449 editable records without overwriting user data."""
     inserted = 0
     with database.session() as connection:
         for title, author, summary in CATALOG:
