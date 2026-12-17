@@ -17,7 +17,10 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Validate JavaScript syntax\n        run: node --check HoghooghCalc/android/app/src/main/assets/www/app.js\n\n      - name: Set up Java 17
+      - name: Validate JavaScript syntax
+        run: node --check HoghooghCalc/android/app/src/main/assets/www/app.js
+
+      - name: Set up Java 17
         uses: actions/setup-java@v4
         with:
           distribution: temurin
