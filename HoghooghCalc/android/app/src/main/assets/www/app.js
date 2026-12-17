@@ -63,7 +63,7 @@ $('calcCourt').onclick = () => {
   } else {
     if (!(base > 0)) { show('courtResult', 'بهای خواسته را وارد کنید.'); return; }
     if (stage === 'first') {
-      fee = Math.min(base, 200000000) * 0.025 + Math.max(0, base - 200000000) * 0.035;
+      fee = base <= 200000000 ? base * 0.025 : base * 0.035;
       note = 'مرحله بدوی: ۲٫۵٪ تا ۲۰۰ میلیون ریال و ۳٫۵٪ فقط نسبت به مازاد.';
     } else if (stage === 'appeal') {
       fee = base * 0.045; note = 'واخواهی / تجدیدنظر: ۴٫۵٪ مبلغ مورد اعتراض.';
