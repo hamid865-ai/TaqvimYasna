@@ -1,6 +1,31 @@
 'use strict';
 const $ = id => document.getElementById(id);
 const digits = s => String(s ?? '').replace(/[۰-۹]/g, d => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d));
+function formatNumericInput(input) {
+  const value = input.value, caret = input.selectionStart ?? value.length;
+  const before = digits(value.slice(0, caret)).replace(/[٬,،\\s]/g, '').replace(/٫/g, '.').replace(/[^0-9.]/g, '');
+  let raw = digits(value).replace(/[٬,،\\s]/g, '').replace(/٫/g, '.').replace(/[^0-9.]/g, '');
+  const firstDot = raw.indexOf('.');
+  if (firstDot >= 0) raw = raw.slice(0, firstDot + 1) + raw.slice(firstDot + 1).replace(/\\./g, '');
+  const hasDot = raw.includes('.');
+  let [whole, fraction = ''] = raw.split('.');
+  whole = whole.replace(/\\B(?=(\\d{3})+(?!\\d))/g, '٬');
+  let formatted = whole + (hasDot ? '٫' + fraction : '');
+  formatted = formatted.replace(/[0-9]/g, d => '۰۱۲۳۴۵۶۷۸۹'[Number(d)]);
+  const targetTokens = before.length;
+  let pos = 0, tokens = 0;
+  while (pos < formatted.length && tokens < targetTokens) {
+    if (/[۰-۹]/.test(formatted[pos]) || formatted[pos] === '٫') tokens++;
+    pos++;
+  }
+  input.value = formatted;
+  try { input.setSelectionRange(pos, pos); } catch (_) {}
+}
+document.addEventListener('input', event => {
+  const input = event.target;
+  if (input instanceof HTMLInputElement && input.inputMode === 'decimal') formatNumericInput(input);
+});
+document.querySelectorAll('input[inputmode="decimal"]').forEach(formatNumericInput);
 const num = id => {
   const raw = digits($(id)?.value ?? '').replace(/[٬,،\s]/g, '').replace(/٫/g, '.');
   const n = Number(raw);
@@ -74,15 +99,31 @@ const currentIndexRows = [
 ];
 const indexRows = historicalMonthlyRows.concat(currentIndexRows);
 
-const monthOptions = indexRows.map(([key,label]) => `<option value="${key}">${label}</option>`).join('');
-$('dStartMonth').innerHTML = monthOptions;
-$('dEndMonth').innerHTML = monthOptions;
-$('dStartMonth').value = '1404-01';
-$('dEndMonth').value = '1405-08';
-function indexFor(key) { const row = indexRows.find(x => x[0] === key); return row ? row[2] : null; }
+const availableMonthlyYears = [...new Set(indexRows.map(row => row[0].slice(0, 4)))];
+const yearOptions = availableMonthlyYears.map(year => `<option value="${year}">${year}</option>`).join('');
+$('dStartYear').innerHTML = yearOptions;
+$('dEndYear').innerHTML = yearOptions;
+function populateDelayMonths(yearId, monthId, preferredMonth, chooseLast = false) {
+  const year = $(yearId).value;
+  const rows = indexRows.filter(row => row[0].startsWith(year + '-'));
+  $(monthId).innerHTML = rows.map(row => {
+    const month = Number(row[0].slice(5));
+    return `<option value="${String(month).padStart(2, '0')}">${monthNamesFa[month - 1]}</option>`;
+  }).join('');
+  const preferred = String(preferredMonth || '').padStart(2, '0');
+  if (rows.some(row => row[0].endsWith('-' + preferred))) $(monthId).value = preferred;
+  else if (chooseLast && rows.length) $(monthId).value = rows[rows.length - 1][0].slice(5);
+}
+$('dStartYear').value = '1404';
+$('dEndYear').value = '1405';
+populateDelayMonths('dStartYear', 'dStartMonth', '01');
+populateDelayMonths('dEndYear', 'dEndMonth', '08', true);
+$('dStartYear').addEventListener('change', () => populateDelayMonths('dStartYear', 'dStartMonth', '01'));
+$('dEndYear').addEventListener('change', () => populateDelayMonths('dEndYear', 'dEndMonth', '', true));
 $('calcDelay').onclick = () => {
   const principal = amount('dPrincipal', 'dUnit');
-  const startKey = $('dStartMonth').value, endKey = $('dEndMonth').value;
+  const startKey = $('dStartYear').value + '-' + $('dStartMonth').value;
+  const endKey = $('dEndYear').value + '-' + $('dEndMonth').value;
   const startRow = indexRows.find(x => x[0] === startKey), endRow = indexRows.find(x => x[0] === endKey);
   if (!(principal > 0) || !startRow || !endRow) { show('delayResult', 'مبلغ بدهی و هر دو ماه را مشخص کنید.'); return; }
   if (endKey < startKey) { show('delayResult', 'ماه پرداخت نمی‌تواند قبل از ماه سررسید باشد.'); return; }
@@ -164,7 +205,8 @@ document.querySelectorAll('.tab').forEach(b=>b.addEventListener('click',()=>{
  b.classList.add('active'); $(b.dataset.page).classList.add('active');
 }));
 function field(label,id,placeholder='',type='number'){
- return '<label>'+label+'<input id="'+id+'" type="'+type+'" inputmode="decimal" placeholder="'+placeholder+'"></label>';
+ const inputType = type === 'number' ? 'text' : type;
+ return '<label>'+label+'<input id="'+id+'" type="'+inputType+'" inputmode="decimal" placeholder="'+placeholder+'"></label>';
 }
 function selectField(label,id,opts){
  return '<label>'+label+'<select id="'+id+'">'+opts.map(o=>'<option value="'+o[0]+'">'+o[1]+'</option>').join('')+'</select></label>';
