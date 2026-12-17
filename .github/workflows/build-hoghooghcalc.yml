@@ -1,4 +1,5 @@
 name: Build HoghooghCalc Android APK
+# Triggered for HoghooghCalc 0.4.1 numeric-input and date-selector updates.
 
 on:
   push:
