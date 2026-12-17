@@ -1,0 +1,46 @@
+name: Build HoghooghCalc Android APK
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+
+      - name: Download and extract Android project
+        run: |
+          mkdir -p build-source
+          curl -fL 'https://raw.githubusercontent.com/hamid865-ai/TaqvimYasna/main/HoghooghCalc/mashine_hesab_hoghoghi_android_v0.3.zip' -o /tmp/hoghoghcalc.zip
+          unzip -q /tmp/hoghoghcalc.zip -d build-source
+          test -d build-source/android
+
+      - name: Build debug APK
+        run: gradle -p build-source/android assembleDebug --stacktrace
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: mashine-hesab-hoghoghi-android-debug
+          path: build-source/android/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 14
