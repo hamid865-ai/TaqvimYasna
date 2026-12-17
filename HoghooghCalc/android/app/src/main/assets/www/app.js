@@ -3,20 +3,23 @@
 const $ = id => document.getElementById(id);
 const digits = s => String(s ?? '').replace(/[۰-۹]/g, d => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d));
 function formatNumericInput(input) {
-  const value = input.value, caret = input.selectionStart ?? value.length;
-  const before = digits(value.slice(0, caret)).replace(/[٬,،\\s]/g, '').replace(/٫/g, '.').replace(/[^0-9.]/g, '');
-  let raw = digits(value).replace(/[٬,،\\s]/g, '').replace(/٫/g, '.').replace(/[^0-9.]/g, '');
+  const value = input.value;
+  const caret = input.selectionStart == null ? value.length : input.selectionStart;
+  const rawBefore = digits(value.slice(0, caret))
+    .replace(/[٬,،\s]/g, '').replace(/٫/g, '.').replace(/[^0-9.]/g, '');
+  let raw = digits(value)
+    .replace(/[٬,،\s]/g, '').replace(/٫/g, '.').replace(/[^0-9.]/g, '');
   const firstDot = raw.indexOf('.');
-  if (firstDot >= 0) raw = raw.slice(0, firstDot + 1) + raw.slice(firstDot + 1).replace(/\\./g, '');
+  if (firstDot >= 0) raw = raw.slice(0, firstDot + 1) + raw.slice(firstDot + 1).replace(/\./g, '');
   const hasDot = raw.includes('.');
   let [whole, fraction = ''] = raw.split('.');
-  whole = whole.replace(/\\B(?=(\\d{3})+(?!\\d))/g, '٬');
+  whole = whole.replace(/\B(?=(\d{3})+(?!\d))/g, '٬');
   let formatted = whole + (hasDot ? '٫' + fraction : '');
   formatted = formatted.replace(/[0-9]/g, d => '۰۱۲۳۴۵۶۷۸۹'[Number(d)]);
-  const targetTokens = before.length;
-  let pos = 0, tokens = 0;
-  while (pos < formatted.length && tokens < targetTokens) {
-    if (/[۰-۹]/.test(formatted[pos]) || formatted[pos] === '٫') tokens++;
+  const digitCountBeforeCaret = (rawBefore.match(/[0-9]/g) || []).length;
+  let pos = 0, seenDigits = 0;
+  while (pos < formatted.length && seenDigits < digitCountBeforeCaret) {
+    if (/[۰-۹]/.test(formatted[pos])) seenDigits++;
     pos++;
   }
   input.value = formatted;
@@ -24,7 +27,9 @@ function formatNumericInput(input) {
 }
 document.addEventListener('input', event => {
   const input = event.target;
-  if (input instanceof HTMLInputElement && input.inputMode === 'decimal') formatNumericInput(input);
+  if (input instanceof HTMLInputElement && input.matches('input[inputmode="decimal"]')) {
+    formatNumericInput(input);
+  }
 });
 document.querySelectorAll('input[inputmode="decimal"]').forEach(formatNumericInput);
 const num = id => {
