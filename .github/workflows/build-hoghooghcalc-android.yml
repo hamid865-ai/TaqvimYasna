@@ -1,4 +1,5 @@
 name: Build HoghooghCalc Android APK
+# Keep the secondary Android build workflow aligned with release 0.4.1.
 
 on:
   workflow_dispatch:
