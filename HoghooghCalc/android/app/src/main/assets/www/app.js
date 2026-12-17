@@ -145,18 +145,26 @@ $('calcDiya').onclick=()=>{
  show('diyaResult','دیه پایه: <span class="big">'+money(base)+'</span>'+(enhancement?('تغلیظ یک‌سوم ماه حرام: <strong>'+money(enhancement)+'</strong><br>جمع: <span class="big">'+money(base+enhancement)+'</span>'):'جمع قابل محاسبه: <span class="big">'+money(base)+'</span>')+'<small>مبنای سال ۱۴۰۵: دیه کامل در ماه‌های غیرحرام ۲۱ میلیارد ریال. تغلیظ یک‌سوم فقط در دیه نفس و با تحقق شرایط قانونی ماه حرام اعمال می‌شود، نه در جراحات و صدمات اعضا. انتخاب سهم‌های کسری صرفاً ابزار محاسبه است؛ تعیین ارش، دیه مقدر و تداخل صدمات نیازمند تطبیق با قانون مجازات اسلامی و نظریه پزشکی قانونی است.</small>');
 };
 
-// Annual index based mahrieh. Official annual values are not hard-coded until a complete verified dataset is added.
+// Official annual CBI index table: values 1361-1401, base 1395=100.
+// Source: CBI letter 02/10899 dated 1402/01/22, published with official annual table.
+const annualIndexRows = [
+[1361,.278],[1362,.319],[1363,.355],[1364,.379],[1365,.468],[1366,.597],[1367,.770],[1368,.903],[1369,.984],
+[1370,1.189],[1371,1.480],[1372,1.814],[1373,2.456],[1374,3.665],[1375,4.520],[1376,5.298],[1377,6.358],[1378,7.516],[1379,8.463],
+[1380,9.427],[1381,10.915],[1382,12.624],[1383,14.544],[1384,16.048],[1385,17.955],[1386,21.265],[1387,26.660],[1388,29.527],
+[1389,33.188],[1390,40.321],[1391,52.635],[1392,70.916],[1393,81.948],[1394,91.714],[1395,100.000],[1396,109.650],
+[1397,143.842],[1398,203.150],[1399,298.858],[1400,437.042],[1401,640.225]
+];
 toolForm('mehrieh',
- field('مبلغ مهریه مندرج در عقدنامه (ریال)','mhAmount','مثلاً ۵۰۰۰۰۰۰۰۰')+
- field('شاخص سالانه سال قبل از پرداخت','mhCurrent','عدد رسمی شاخص')+
- field('شاخص سال عقد','mhMarriage','عدد رسمی شاخص')+
- field('سال عقد','mhYear','مثلاً ۱۳۸۰'),
+ selectField('سال عقد','mhYear',annualIndexRows.map(r=>[String(r[0]),String(r[0])]))+
+ selectField('سال پرداخت / مطالبه','mhPayYear',Array.from({length:41},(_,i)=>[String(1362+i),String(1362+i)]))+
+ field('مبلغ مهریه مندرج در عقدنامه (ریال)','mhAmount','مثلاً ۵۰۰۰۰۰۰۰۰'),
  'calcMehrieh','mehriehResult');
 $('calcMehrieh').onclick=()=>{
- const a=num('mhAmount'), now=num('mhCurrent'), then=num('mhMarriage');
- if(!(a>0&&now>0&&then>0)){show('mehriehResult','برای محاسبه دقیق، مبلغ مهریه و هر دو عدد شاخص سالانه رسمی با پایه یکسان را وارد کنید.');return;}
- const result=a*now/then;
- show('mehriehResult','مهریه به نرخ روز: <span class="big">'+money(result)+'</span><small>فرمول ماده ۱۰۸۲ قانون مدنی و آیین‌نامه اجرایی: مبلغ مهریه × شاخص سالانه سال قبل از پرداخت ÷ شاخص سال وقوع عقد. شاخص‌های واردشده باید از یک جدول رسمی و با سال پایه یکسان باشند. بانک شاخص سالانه کامل ۱۳۶۱ تا ۱۴۰۵ هنوز در این نسخه بارگذاری نشده؛ هیچ عددی حدس زده نمی‌شود.</small>');
+ const a=num('mhAmount'), marriage=Number($('mhYear').value), payment=Number($('mhPayYear').value);
+ const then=annualIndexRows.find(r=>r[0]===marriage), now=annualIndexRows.find(r=>r[0]===payment-1);
+ if(!(a>0)||!then||!now){show('mehriehResult','شاخص رسمی سال عقد یا شاخص سال قبل از پرداخت در بانک داخلی موجود نیست. برای جلوگیری از برآورد، نتیجه محاسبه نمی‌شود.');return;}
+ const result=a*now[1]/then[1];
+ show('mehriehResult','مهریه به نرخ روز: <span class="big">'+money(result)+'</span><small>شاخص سال عقد '+fmt(marriage)+': '+fmt(then[1])+'<br>شاخص سال قبل از پرداخت ('+fmt(payment-1)+'): '+fmt(now[1])+'<br>فرمول ماده ۱۰۸۲ قانون مدنی و ماده ۲ آیین‌نامه اجرایی: مبلغ مهریه × شاخص سال قبل از تأدیه ÷ شاخص سال وقوع عقد. منبع: نامه بانک مرکزی شماره ۰۲/۱۰۸۹۹ مورخ ۱۴۰۲/۰۱/۲۲، پایه ۱۳۹۵=۱۰۰. برای سال‌های ۱۴۰۲ تا ۱۴۰۵ شاخص رسمی سالانه در بانک داخلی موجود نیست و عمداً عددسازی نشده است.</small>');
 };
 
 // Arbitration tariff: agreement prevails; otherwise Article 2 of 1401 regulation.
@@ -246,11 +254,11 @@ indexPanel.insertAdjacentHTML('beforeend',
 function renderIndex(){
  const type=$('ixType').value, year=$('ixYear').value;
  let rows=[];
- if(type==='monthly') rows=indexRows.filter(r=>year==='all'||r[0].startsWith(year+'-')).map(r=>({period:r[1],value:r[2],base:'۱۳۹۵=۱۰۰ (طبق داده فعلی فایل برنامه)'}));
- else rows=[];
+ if(type==='monthly') rows=indexRows.filter(r=>year==='all'||r[0].startsWith(year+'-')).map(r=>({period:r[1],value:r[2],base:'پایه ۱۳۹۵=۱۰۰؛ داده ماهانه فعلی برنامه'}));
+ else rows=annualIndexRows.filter(r=>year==='all'||String(r[0])===year).map(r=>({period:String(r[0]),value:r[1],base:'۱۳۹۵=۱۰۰؛ نامه رسمی بانک مرکزی ۰۲/۱۰۸۹۹'}));
  const title=type==='monthly'?'جدول شاخص ماهانه':'جدول شاخص سالانه';
- const head='<h3>'+title+'</h3><p>منبع ثبت‌شده در نسخه فعلی: جدول شاخص داخلی برنامه؛ پایه: '+(rows[0]?.base||'داده سالانه بارگذاری نشده')+'</p>';
- const table=rows.length?'<table class="index-table"><thead><tr><th>دوره</th><th>عدد شاخص</th><th>وضعیت</th></tr></thead><tbody>'+rows.map(r=>'<tr><td>'+escapeHtml(r.period)+'</td><td>'+fmt(r.value)+'</td><td>ثبت‌شده در داده داخلی</td></tr>').join('')+'</tbody></table>':'<p>در حال حاضر رکورد سالانه رسمی در بانک داخلی برنامه بارگذاری نشده است. برای جلوگیری از عددسازی، جدول خالی نمایش داده می‌شود.</p>';
+ const head='<h3>'+title+'</h3><p>منبع: '+(type==='annual'?'نامه رسمی بانک مرکزی شماره ۰۲/۱۰۸۹۹ مورخ ۱۴۰۲/۰۱/۲۲، سال‌های ۱۳۶۱ تا ۱۴۰۱':'جدول ماهانه فعلی برنامه؛ نیازمند تکمیل و تطبیق رسمی تاریخی')+'؛ پایه: '+(rows[0]?.base||'داده رسمی در این بازه بارگذاری نشده')+'</p>';
+ const table=rows.length?'<table class="index-table"><thead><tr><th>دوره</th><th>عدد شاخص</th><th>وضعیت</th></tr></thead><tbody>'+rows.map(r=>'<tr><td>'+escapeHtml(r.period)+'</td><td>'+fmt(r.value)+'</td><td>ثبت‌شده در داده داخلی</td></tr>').join('')+'</tbody></table>':'<p>برای این سال داده رسمی در بانک داخلی برنامه بارگذاری نشده است. جدول فقط رکوردهای رسمی تأییدشده را نشان می‌دهد و عدد مفقود تخمین زده نمی‌شود.</p>';
  $('indexPrint').innerHTML=head+table+'<p class="fine">تاریخ تهیه خروجی: '+new Date().toLocaleDateString('fa-IR')+' — اعداد منتشرنشده حدس زده نشده‌اند.</p>';
 }
 $('showIndex').onclick=renderIndex;
