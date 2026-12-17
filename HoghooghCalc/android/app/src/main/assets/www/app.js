@@ -297,7 +297,7 @@ function renderIndex(){
  if(type==='monthly') rows=indexRows.filter(r=>year==='all'||r[0].startsWith(year+'-')).map(r=>({period:r[1],value:r[2],base:'پایه ۱۳۹۵=۱۰۰؛ داده ماهانه فعلی برنامه'}));
  else rows=annualIndexRows.filter(r=>year==='all'||String(r[0])===year).map(r=>({period:String(r[0]),value:r[1],base:'۱۳۹۵=۱۰۰؛ نامه رسمی بانک مرکزی ۰۲/۱۰۸۹۹'}));
  const title=type==='monthly'?'جدول شاخص ماهانه':'جدول شاخص سالانه';
- const head='<h3>'+title+'</h3><p>منبع: '+(type==='annual'?'نامه رسمی بانک مرکزی شماره ۰۲/۱۰۸۹۹ مورخ ۱۴۰۲/۰۱/۲۲، سال‌های ۱۳۶۱ تا ۱۴۰۱':'جدول ماهانه فعلی برنامه؛ نیازمند تکمیل و تطبیق رسمی تاریخی')+'؛ پایه: '+(rows[0]?.base||'داده رسمی در این بازه بارگذاری نشده')+'</p>';
+ const head='<h3>'+title+'</h3><p>منبع: '+(type==='annual'?'نامه رسمی بانک مرکزی شماره ۰۲/۱۰۸۹۹ مورخ ۱۴۰۲/۰۱/۲۲، سال‌های ۱۳۶۱ تا ۱۴۰۱':'جدول شاخص ماهانه بانک مرکزی، بازنشرشده در PDF تاریخ ۱۷ آذر ۱۴۰۵')+'؛ پایه: '+(rows[0]?.base||'داده رسمی در این بازه بارگذاری نشده')+'</p>';
  const table=rows.length?'<table class="index-table"><thead><tr><th>دوره</th><th>عدد شاخص</th><th>وضعیت</th></tr></thead><tbody>'+rows.map(r=>'<tr><td>'+escapeHtml(r.period)+'</td><td>'+fmt(r.value)+'</td><td>ثبت‌شده در داده داخلی</td></tr>').join('')+'</tbody></table>':'<p>برای این سال داده رسمی در بانک داخلی برنامه بارگذاری نشده است. جدول فقط رکوردهای رسمی تأییدشده را نشان می‌دهد و عدد مفقود تخمین زده نمی‌شود.</p>';
  $('indexPrint').innerHTML=head+table+'<p class="fine">تاریخ تهیه خروجی: '+new Date().toLocaleDateString('fa-IR')+' — اعداد منتشرنشده حدس زده نشده‌اند.</p>';
 }
