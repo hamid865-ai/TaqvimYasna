@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#14283c"><meta name="description" content="ماشین حساب حقوقی ایران؛ محاسبه خسارت تأخیر تأدیه، هزینه دادرسی، حق‌الوکاله و تمبر مالیاتی">
+<link rel="manifest" href="manifest.webmanifest"><link rel="stylesheet" href="style.css"><title>ماشین حساب حقوقی</title>
+</head>
+<body>
+<header class="top"><div class="brand"><div class="mark">⚖</div><div><h1>ماشین حساب حقوقی</h1><small>ابزار محاسبات حقوقی ایران</small></div></div><button id="themeBtn" class="ghost" aria-label="تغییر پوسته">☼ / ☾</button></header>
+<main>
+<section class="welcome"><div><span class="eyebrow">LEGAL CALCULATOR</span><h2>محاسبات حقوقی، دقیق و قابل پیگیری</h2><p>چهار ابزار مستقل با نمایش مبنای قانونی و جزئیات محاسبه</p></div><div class="scale">⚖️</div></section>
+<nav class="tabs" aria-label="ابزارها">
+<button class="tab active" data-page="delay">خسارت تأخیر</button><button class="tab" data-page="court">هزینه دادرسی</button><button class="tab" data-page="fee">حق‌الوکاله</button><button class="tab" data-page="stamp">تمبر مالیاتی</button>
+</nav>
+<section id="delay" class="panel active">
+<div class="panel-head"><div><span class="eyebrow">01 / DELAY DAMAGES</span><h3>محاسبه خسارت تأخیر تأدیه</h3></div><span class="pill">ماده ۵۲۲ ق.آ.د.م</span></div>
+<p class="hint">ماه سررسید و ماه پرداخت را انتخاب کنید؛ شاخص هر ماه از جدول داخلی انتخاب می‌شود. در صورت منتشر نشدن شاخص ماه پرداخت، باید تا آخرین ماه منتشرشده محاسبه کنید.</p>
+<div class="grid"><label>اصل مبلغ دین <input id="dPrincipal" inputmode="decimal" placeholder="مثلاً ۱۰۰۰۰۰۰۰۰۰"></label><label>واحد مبلغ<select id="dUnit"><option value="rial">ریال</option><option value="toman">تومان</option></select></label><label>ماه سررسید بدهی<select id="dStartMonth"></select></label><label>ماه پرداخت / محاسبه تا<select id="dEndMonth"></select></label></div>
+<button class="primary" id="calcDelay">محاسبه خسارت</button><div id="delayResult" class="result" aria-live="polite">نتیجه محاسبه اینجا نمایش داده می‌شود.</div>
+</section>
+<section id="court" class="panel">
+<div class="panel-head"><div><span class="eyebrow">02 / COURT FEES</span><h3>محاسبه هزینه دادرسی</h3></div><span class="pill">تعرفه ۱۴۰۵</span></div>
+<div class="grid"><label>نوع دعوا<select id="cType"><option value="financial">مالی</option><option value="nonfinancial">غیرمالی</option><option value="unknown">مالی با بهای نامشخص</option></select></label><label>مرحله رسیدگی<select id="cStage"><option value="first">بدوی</option><option value="appeal">تجدیدنظر / واخواهی</option><option value="cassation">فرجام‌خواهی</option><option value="other">اعاده دادرسی / اعتراض ثالث</option></select></label><label>بهای خواسته<input id="cAmount" inputmode="decimal" placeholder="مبلغ به ریال"></label><label>واحد مبلغ<select id="cUnit"><option value="rial">ریال</option><option value="toman">تومان</option></select></label><label>هزینه غیرمالی (ریال)<input id="cNon" inputmode="decimal" value="400000" placeholder="۴۰۰۰۰۰ تا ۱۸۰۰۰۰۰"></label></div>
+<button class="primary" id="calcCourt">محاسبه هزینه دادرسی</button><div id="courtResult" class="result" aria-live="polite">نتیجه محاسبه اینجا نمایش داده می‌شود.</div>
+<p class="fine">هزینه دفاتر خدمات الکترونیک قضایی، کارشناسی و سایر هزینه‌های مستقل در این محاسبه منظور نشده‌اند.</p>
+</section>
+<section id="fee" class="panel">
+<div class="panel-head"><div><span class="eyebrow">03 / ATTORNEY FEE</span><h3>محاسبه حق‌الوکاله</h3></div><span class="pill">آیین‌نامه ۱۳۹۸</span></div>
+<p class="hint">محاسبه تعرفه پایه دعاوی مالی طبق ماده ۹؛ قرارداد خصوصی وکیل و موکل جداگانه قابل بررسی است.</p>
+<div class="grid"><label>نوع دعوا<select id="fType"><option value="financial">مالی</option><option value="nonfinancial">غیرمالی / سایر</option></select></label><label>وضعیت رأی بدوی<select id="fFinal"><option value="notfinal">از حیث بها قطعی نیست</option><option value="final">از حیث بها قطعی است</option></select></label><label>بهای خواسته / مبلغ مبنا<input id="fAmount" inputmode="decimal" placeholder="مبلغ به ریال"></label><label>واحد مبلغ<select id="fUnit"><option value="rial">ریال</option><option value="toman">تومان</option></select></label><label>حق‌الوکاله توافقی (اختیاری)<input id="fAgreed" inputmode="decimal" placeholder="ریال؛ در صورت وجود"></label></div>
+<button class="primary" id="calcFee">محاسبه حق‌الوکاله</button><div id="feeResult" class="result" aria-live="polite">نتیجه محاسبه اینجا نمایش داده می‌شود.</div>
+<p class="fine">در نسخه تکمیلی، تفکیک مرحله‌ای و انواع دعاوی غیرمالی/کیفری با جداول کامل آیین‌نامه افزوده می‌شود.</p>
+</section>
+<section id="stamp" class="panel">
+<div class="panel-head"><div><span class="eyebrow">04 / TAX STAMP</span><h3>محاسبه تمبر مالیاتی وکالت</h3></div><span class="pill">ماده ۱۰۳ ق.م.م</span></div>
+<div class="grid"><label>مبنای محاسبه<select id="sBasis"><option value="agreed">حق‌الوکاله توافقی</option><option value="tariff">حق‌الوکاله تعرفه‌ای</option></select></label><label>مبلغ حق‌الوکاله (ریال)<input id="sFee" inputmode="decimal" placeholder="مبلغ درج‌شده در وکالت‌نامه"></label><label>حداقل مبنای تعرفه برای این مرحله (ریال)<input id="sMin" inputmode="decimal" placeholder="در صورت لزوم وارد شود"></label></div>
+<button class="primary" id="calcStamp">محاسبه تمبر</button><div id="stampResult" class="result" aria-live="polite">نتیجه محاسبه اینجا نمایش داده می‌شود.</div>
+<p class="fine">محاسبه عمومی ۵٪ است؛ حداقل قانونی ماده ۱۰۳ حسب نوع دعوا و مرحله باید رعایت شود. برای تعیین حداقل، مبلغ تعرفه‌ای مربوط را وارد کنید.</p>
+</section>
+<section class="disclaimer"><strong>توجه حقوقی</strong><p>این ابزار محاسباتی است و جایگزین بررسی پرونده، احراز شرایط قانونی یا نظر مرجع قضایی و مالیاتی نیست. نرخ‌ها و شاخص‌ها باید با آخرین مقررات و داده‌های رسمی تطبیق داده شوند.</p></section>
+<footer>ماشین حساب حقوقی <span>نسخه اندروید آزمایشی ۰.۳</span></footer>
+</main><script src="app.js"></script>
+</body></html>
