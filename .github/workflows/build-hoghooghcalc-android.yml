@@ -5,7 +5,8 @@ on:
   push:
     paths:
       - '.github/workflows/build-hoghooghcalc-android.yml'
-      - 'HoghooghCalc/mashine_hesab_hoghoghi_android_v0.3.zip'
+      - 'HoghooghCalc/android/**'
+      - 'HoghooghCalc/README-ANDROID-FA.txt'
 
 permissions:
   contents: read
@@ -36,20 +37,15 @@ jobs:
         with:
           gradle-version: '8.7'
 
-      - name: Download and extract Android project
+      - name: Build current repository Android project
         run: |
-          mkdir -p build-source
-          curl -fL 'https://raw.githubusercontent.com/hamid865-ai/TaqvimYasna/main/HoghooghCalc/mashine_hesab_hoghoghi_android_v0.3.zip' -o /tmp/hoghoghcalc.zip
-          unzip -q /tmp/hoghoghcalc.zip -d build-source
-          test -d build-source/android
-
-      - name: Build debug APK
-        run: gradle -p build-source/android assembleDebug --stacktrace
+          test -f HoghooghCalc/android/app/src/main/assets/www/index.html
+          gradle -p HoghooghCalc/android assembleDebug --stacktrace
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: mashine-hesab-hoghoghi-android-debug
-          path: build-source/android/app/build/outputs/apk/debug/*.apk
+          name: HoghooghCalc-debug-apk
+          path: HoghooghCalc/android/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
           retention-days: 14
