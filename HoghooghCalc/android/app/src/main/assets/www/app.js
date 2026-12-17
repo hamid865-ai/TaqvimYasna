@@ -156,7 +156,7 @@ const annualIndexRows = [
 ];
 toolForm('mehrieh',
  selectField('سال عقد','mhYear',annualIndexRows.map(r=>[String(r[0]),String(r[0])]))+
- selectField('سال پرداخت / مطالبه','mhPayYear',Array.from({length:41},(_,i)=>[String(1362+i),String(1362+i)]))+
+ selectField('سال پرداخت / مطالبه','mhPayYear',Array.from({length:44},(_,i)=>[String(1362+i),String(1362+i)]))+
  field('مبلغ مهریه مندرج در عقدنامه (ریال)','mhAmount','مثلاً ۵۰۰۰۰۰۰۰۰'),
  'calcMehrieh','mehriehResult');
 $('calcMehrieh').onclick=()=>{
