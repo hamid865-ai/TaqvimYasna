@@ -7,6 +7,8 @@ import uuid
 from pathlib import Path
 from datetime import datetime
 from PyQt5.QtCore import Qt, QTimer, QDate, QTime
+from ui.jalali_calendar import JalaliDateEdit
+
 from PyQt5.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushButton, QLineEdit,
     QTableWidget, QTableWidgetItem, QHeaderView, QMessageBox, QDialog,
@@ -66,50 +68,53 @@ class EditDialog(QDialog):
             idx = w.findData(v)
             if idx >= 0: w.setCurrentIndex(idx)
             return self._compact_control(w)
-        if kind == "fk":
-            w = QComboBox()
-            w.addItem("— انتخاب —", None)
-            with self.db.session() as c:
-                rows = c.execute('SELECT "%s","%s" FROM "%s" ORDER BY "%s"' %
-                                 (s[5], s[6], s[4], s[6])).fetchall()
-            for r in rows: w.addItem(val(r[1]), r[0])
-            idx = w.findData(v)
-            if idx >= 0: w.setCurrentIndex(idx)
-            return self._compact_control(w)
-        if kind == "fk_search":
+        if kind in ("fk", "fk_search"):
             w = QComboBox()
             w.setEditable(True)
             w.setInsertPolicy(QComboBox.NoInsert)
-            w.addItem("— جستجو و انتخاب کتاب —", None)
+            w.setMaxVisibleItems(14)
+            w.addItem("— جستجو و انتخاب —", None)
             with self.db.session() as c:
-                rows = c.execute('SELECT "%s","%s" FROM "%s" ORDER BY "%s"' % (s[5], s[6], s[4], s[6])).fetchall()
-            for r in rows: w.addItem(val(r[1]), r[0])
+                sql = 'SELECT "%s","%s" FROM "%s"' % (s[5], s[6], s[4])
+                params = ()
+                if s[4] == "Persons":
+                    sql += ' WHERE IsActive=1'
+                    if v is not None:
+                        sql += ' OR "%s"=?' % s[5]
+                        params = (v,)
+                rows = c.execute(sql + ' ORDER BY "%s"' % s[6], params).fetchall()
+            for r in rows:
+                w.addItem(val(r[1]), r[0])
             idx = w.findData(v)
             w.setCurrentIndex(idx if idx >= 0 else 0)
-            w.completer().setCompletionMode(QCompleter.PopupCompletion)
-            w.completer().setFilterMode(Qt.MatchContains)
-            w.completer().setCaseSensitivity(Qt.CaseInsensitive)
+            w.lineEdit().setAlignment(Qt.AlignRight)
+            completer = QCompleter(w.model(), w)
+            completer.setCompletionMode(QCompleter.PopupCompletion)
+            completer.setFilterMode(Qt.MatchStartsWith)
+            completer.setCaseSensitivity(Qt.CaseInsensitive)
+            completer.setMaxVisibleItems(14)
+            w.setCompleter(completer)
             return self._compact_control(w)
         if kind == "date":
-            w = QDateEdit()
-            w.setCalendarPopup(True)
-            w.setDisplayFormat("yyyy-MM-dd")
+            w = JalaliDateEdit()
             w.setMinimumDate(QDate(1900, 1, 1))
             if v:
                 parsed = QDate.fromString(val(v), "yyyy-MM-dd")
                 w.setDate(parsed if parsed.isValid() else QDate.currentDate())
-            elif len(s) > 3 and s[3]: w.setDate(QDate.currentDate())
+            elif len(s) > 3 and s[3]:
+                w.setDate(QDate.currentDate())
             else:
                 w.setSpecialValueText("—")
                 w.setDate(w.minimumDate())
-            return self._compact_control(w)
+            return self._compact_control(w, 34)
         if kind == "datetime":
             w = QWidget()
             row = QHBoxLayout(w)
             row.setContentsMargins(0, 0, 0, 0)
-            de, te = QDateEdit(), QTimeEdit()
-            de.setCalendarPopup(True); de.setDisplayFormat("yyyy-MM-dd"); de.setDate(QDate.currentDate())
-            te.setDisplayFormat("HH:mm"); te.setTime(QTime.currentTime())
+            de, te = JalaliDateEdit(), QTimeEdit()
+            de.setDate(QDate.currentDate())
+            te.setDisplayFormat("HH:mm")
+            te.setTime(QTime.currentTime())
             if v:
                 parts = val(v).split(" ", 1)
                 qd = QDate.fromString(parts[0], "yyyy-MM-dd")
@@ -117,9 +122,10 @@ class EditDialog(QDialog):
                 if len(parts) > 1:
                     qt = QTime.fromString(parts[1][:5], "HH:mm")
                     if qt.isValid(): te.setTime(qt)
+            te.setMinimumHeight(30); te.setMaximumHeight(34)
             row.addWidget(de, 2); row.addWidget(te, 1)
             w.date_edit, w.time_edit = de, te
-            return self._compact_control(w, 32)
+            return self._compact_control(w, 36)
         if kind == "bool":
             w = QCheckBox("فعال")
             w.setChecked(bool(v) if v is not None else True)
@@ -176,7 +182,14 @@ class EditDialog(QDialog):
         for s in self.specs:
             key, label, kind = s[:3]
             w = self.controls[key]
-            if kind in ("fk", "fk_search", "choice"): x = w.currentData()
+            if kind in ("fk", "fk_search"):
+                typed = w.currentText().strip()
+                idx = w.findText(typed, Qt.MatchFixedString)
+                x = w.itemData(idx) if idx >= 0 else None
+                if len(s) > 3 and s[3] and x is None:
+                    QMessageBox.warning(self, "انتخاب از فهرست", "لطفاً یک مورد معتبر را از فهرست پیشنهادها انتخاب کنید.")
+                    w.setFocus(); return None
+            elif kind == "choice": x = w.currentData()
             elif kind == "bool": x = int(w.isChecked())
             elif kind == "memo": x = w.toPlainText().strip() or None
             elif kind == "cover": x = w.path_edit.text().strip() or None
@@ -403,6 +416,7 @@ class LoansPage(CrudPage):
         if v is None:return
         try:
             if not v["BookID"]: raise ValueError("ابتدا یک کتاب را جستجو و انتخاب کنید.")
+            if not v["PersonID"]: raise ValueError("ابتدا امانت‌گیرنده را از فهرست انتخاب کنید.")
             with self.db.session() as c:
                 active=c.execute("SELECT COUNT(*) FROM Loans WHERE BookID=? AND ReturnDate IS NULL",(v["BookID"],)).fetchone()[0]
                 if active: raise ValueError("این کتاب در حال حاضر امانت است.")
@@ -421,7 +435,7 @@ class LoansPage(CrudPage):
         if lid is None: QMessageBox.information(self,"انتخاب امانت","ابتدا یک امانت فعال را انتخاب کنید."); return
         dlg=QDialog(self); dlg.setWindowTitle("ثبت تاریخ بازگشت"); dlg.setLayoutDirection(Qt.RightToLeft)
         layout=QVBoxLayout(dlg); layout.addWidget(QLabel("تاریخ بازگشت را از تقویم انتخاب کنید:"))
-        date_edit=QDateEdit(); date_edit.setCalendarPopup(True); date_edit.setDisplayFormat("yyyy-MM-dd"); date_edit.setDate(QDate.currentDate()); layout.addWidget(date_edit)
+        date_edit=JalaliDateEdit(); date_edit.setDate(QDate.currentDate()); date_edit.setMinimumHeight(34); layout.addWidget(date_edit)
         buttons=QHBoxLayout(); ok=QPushButton("ثبت بازگشت"); cancel=QPushButton("انصراف")
         ok.clicked.connect(dlg.accept); cancel.clicked.connect(dlg.reject); buttons.addWidget(ok); buttons.addWidget(cancel); layout.addLayout(buttons)
         if dlg.exec_()!=QDialog.Accepted:return
