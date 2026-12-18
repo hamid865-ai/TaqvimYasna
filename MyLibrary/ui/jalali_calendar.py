@@ -123,13 +123,14 @@ class JalaliCalendarDialog(QDialog):
             col = (offset + day - 1) % 7
             row = (offset + day - 1) // 7 + 1
             date = jalali_to_gregorian(self.view_year, self.view_month, day)
-            button = QPushButton(fa(day)); button.setFixedSize(40, 36); button.setStyleSheet(button.styleSheet() + "font-family: Tahoma; font-size: 11pt; font-weight: bold;")
+            button = QPushButton(fa(day)); button.setFixedSize(40, 36)
             if date == QDate.currentDate():
                 button.setStyleSheet("background:#D6B56D;color:#14283C;border:2px solid #14283C;font-weight:bold;border-radius:6px;")
             elif date == self.selected:
                 button.setStyleSheet("background:#203B54;color:#F7F5EF;border:2px solid #D6B56D;border-radius:6px;")
             else:
                 button.setStyleSheet("border:1px solid #aeb8c2;border-radius:6px;")
+            button.setStyleSheet(button.styleSheet() + "font-family: Tahoma; font-size: 11pt; font-weight: bold;")
             button.clicked.connect(lambda checked=False, d=date: self.choose(d))
             self.grid.addWidget(button, row, col)
 
