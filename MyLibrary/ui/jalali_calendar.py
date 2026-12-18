@@ -107,7 +107,7 @@ class JalaliCalendarDialog(QDialog):
         self.month_label.setText("%s %s" % (_MONTHS[self.view_month-1], fa(self.view_year)))
         for col, day_name in enumerate(_WEEKDAYS):
             label = QLabel(day_name); label.setAlignment(Qt.AlignCenter)
-            label.setMinimumHeight(25); self.grid.addWidget(label, 0, col)
+            label.setMinimumHeight(28); label.setStyleSheet("font-family: Tahoma; font-size: 10pt; font-weight: bold;"); self.grid.addWidget(label, 0, col)
         first = jalali_to_gregorian(self.view_year, self.view_month, 1)
         # Qt: Monday=1..Sunday=7; Persian week starts Saturday.
         offset = (first.dayOfWeek() + 1) % 7
@@ -123,7 +123,7 @@ class JalaliCalendarDialog(QDialog):
             col = (offset + day - 1) % 7
             row = (offset + day - 1) // 7 + 1
             date = jalali_to_gregorian(self.view_year, self.view_month, day)
-            button = QPushButton(fa(day)); button.setFixedSize(36, 32)
+            button = QPushButton(fa(day)); button.setFixedSize(40, 36); button.setStyleSheet(button.styleSheet() + "font-family: Tahoma; font-size: 11pt; font-weight: bold;")
             if date == QDate.currentDate():
                 button.setStyleSheet("background:#D6B56D;color:#14283C;border:2px solid #14283C;font-weight:bold;border-radius:6px;")
             elif date == self.selected:
