@@ -3,12 +3,13 @@
 const $ = id => document.getElementById(id);
 const digits = s => String(s ?? '').replace(/[۰-۹]/g, d => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d));
 function formatNumericInput(input) {
+  if (!input || input.dataset.formatting === '1') return;
   const value = input.value;
   const caret = input.selectionStart == null ? value.length : input.selectionStart;
   const rawBefore = digits(value.slice(0, caret))
-    .replace(/[٬,،\s]/g, '').replace(/٫/g, '.').replace(/[^0-9.]/g, '');
+    .replace(/[٬,،\s]/g, '').replace(/[٫]/g, '.').replace(/[^0-9.]/g, '');
   let raw = digits(value)
-    .replace(/[٬,،\s]/g, '').replace(/٫/g, '.').replace(/[^0-9.]/g, '');
+    .replace(/[٬,،\s]/g, '').replace(/[٫]/g, '.').replace(/[^0-9.]/g, '');
   const firstDot = raw.indexOf('.');
   if (firstDot >= 0) raw = raw.slice(0, firstDot + 1) + raw.slice(firstDot + 1).replace(/\./g, '');
   const hasDot = raw.includes('.');
@@ -22,16 +23,30 @@ function formatNumericInput(input) {
     if (/[۰-۹]/.test(formatted[pos])) seenDigits++;
     pos++;
   }
+  input.dataset.formatting = '1';
   input.value = formatted;
   try { input.setSelectionRange(pos, pos); } catch (_) {}
+  delete input.dataset.formatting;
 }
-document.addEventListener('input', event => {
+function handleNumericInput(event) {
   const input = event.target;
-  if (input instanceof HTMLInputElement && input.matches('input[inputmode="decimal"]')) {
-    formatNumericInput(input);
-  }
-});
+  if (!input || typeof input.matches !== 'function' || !input.matches('input[inputmode="decimal"]')) return;
+  if (event.isComposing) return;
+  formatNumericInput(input);
+}
+// Delegated listeners also cover calculator fields created dynamically after page load.
+document.addEventListener('input', handleNumericInput, true);
+document.addEventListener('compositionend', handleNumericInput, true);
 document.querySelectorAll('input[inputmode="decimal"]').forEach(formatNumericInput);
+
+// Keep the author credit visible in the footer without changing the app theme.
+const appFooter = document.querySelector('footer');
+if (appFooter) {
+  appFooter.innerHTML = '<span>ماشین حساب حقوقی</span><span class="credit">تهیه و تنظیم: سید حمیدرضا بخشیان</span><span>نسخه توسعه اندروید ۰.۴.۲</span>';
+  const footerStyle = document.createElement('style');
+  footerStyle.textContent = '.credit{color:var(--gold);font-weight:700;text-align:center}@media(max-width:560px){footer{flex-wrap:wrap;justify-content:center;gap:6px 16px;text-align:center}}';
+  document.head.appendChild(footerStyle);
+}
 const num = id => {
   const raw = digits($(id)?.value ?? '').replace(/[٬,،\s]/g, '').replace(/٫/g, '.');
   const n = Number(raw);
