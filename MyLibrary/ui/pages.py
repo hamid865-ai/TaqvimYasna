@@ -399,7 +399,7 @@ class LoansPage(CrudPage):
         with self.db.session() as c:
             sql="""SELECT l.LoanID,b.Title AS BookTitle,p.FullName AS PersonName,l.LoanDate,l.DueDate,l.ReturnDate
                    FROM Loans l JOIN Books b ON b.BookID=l.BookID JOIN Persons p ON p.PersonID=l.PersonID"""
-            if not self.show_returned.isChecked(): sql += " WHERE l.ReturnDate IS NULL"
+            if not self.show_returned.isChecked(): sql += " WHERE (l.ReturnDate IS NULL OR TRIM(l.ReturnDate)='')"
             rows=c.execute(sql+" ORDER BY l.LoanID DESC").fetchall()
         term=self.search.text().strip().casefold()
         if term: rows=[r for r in rows if any(term in val(r[k]).casefold() for k in ("BookTitle","PersonName","LoanDate","DueDate","ReturnDate"))]
@@ -418,7 +418,7 @@ class LoansPage(CrudPage):
             if not v["BookID"]: raise ValueError("ابتدا یک کتاب را جستجو و انتخاب کنید.")
             if not v["PersonID"]: raise ValueError("ابتدا امانت‌گیرنده را از فهرست انتخاب کنید.")
             with self.db.session() as c:
-                active=c.execute("SELECT COUNT(*) FROM Loans WHERE BookID=? AND ReturnDate IS NULL",(v["BookID"],)).fetchone()[0]
+                active=c.execute("SELECT COUNT(*) FROM Loans WHERE BookID=? AND (ReturnDate IS NULL OR TRIM(ReturnDate)='')",(v["BookID"],)).fetchone()[0]
                 if active: raise ValueError("این کتاب در حال حاضر امانت است.")
                 c.execute("INSERT INTO Loans(BookID,PersonID,LoanDate,DueDate,ReturnDate,Notes) VALUES(?,?,?,?,?,?)",tuple(v[k] for k in ["BookID","PersonID","LoanDate","DueDate","ReturnDate","Notes"]))
             self.after_change(); self.refresh()
@@ -427,7 +427,7 @@ class LoansPage(CrudPage):
     def after_change(self):
         with self.db.session() as c:
             c.execute("""UPDATE Books SET Status=CASE WHEN EXISTS(
-                         SELECT 1 FROM Loans l WHERE l.BookID=Books.BookID AND l.ReturnDate IS NULL)
+                         SELECT 1 FROM Loans l WHERE l.BookID=Books.BookID AND (l.ReturnDate IS NULL OR TRIM(l.ReturnDate)=''))
                          THEN 'loaned' ELSE 'available' END""")
 
     def return_book(self):
@@ -508,7 +508,7 @@ class ReportsPage(QWidget):
         out=[]
         with self.db.session() as c:
             for label,sql in qs: out.append((label,c.execute(sql).fetchone()[0]))
-            late=c.execute("""SELECT b.Title,p.FullName,l.DueDate FROM Loans l JOIN Books b ON b.BookID=l.BookID JOIN Persons p ON p.PersonID=l.PersonID WHERE l.ReturnDate IS NULL AND l.DueDate IS NOT NULL AND l.DueDate < date('now') ORDER BY l.DueDate""").fetchall()
+            late=c.execute("""SELECT b.Title,p.FullName,l.DueDate FROM Loans l JOIN Books b ON b.BookID=l.BookID JOIN Persons p ON p.PersonID=l.PersonID WHERE (l.ReturnDate IS NULL OR TRIM(l.ReturnDate)='') AND l.DueDate IS NOT NULL AND l.DueDate < date('now') ORDER BY l.DueDate""").fetchall()
         return out,late
     def refresh(self):
         rows,late=self.report_rows(); lines=["گزارش وضعیت کتابخانه","====================",""]+["%s: %s"%(a,b) for a,b in rows]+["","امانت‌های دارای موعد گذشته","--------------------------"]
