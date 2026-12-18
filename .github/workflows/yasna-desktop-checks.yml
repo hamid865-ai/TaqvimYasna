@@ -1,0 +1,26 @@
+name: Yasna Planner desktop checks
+
+on:
+  push:
+    branches: [feature/yasna-planner-v1]
+    paths:
+      - 'YasbaPlanner/desktop/**'
+      - '.github/workflows/yasna-desktop-checks.yml'
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: windows-2019
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.8.10'
+      - name: Install Windows 7-compatible Qt
+        run: python -m pip install PyQt5==5.15.2
+      - name: Compile desktop application
+        working-directory: YasbaPlanner/desktop
+        run: python -m py_compile main.py
+      - name: Test Jalali date conversion
+        working-directory: YasbaPlanner/desktop
+        run: python -m unittest -v test_calendar.py
