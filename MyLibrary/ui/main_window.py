@@ -26,9 +26,12 @@ class NavGroupHeader(QWidget):
         self.arrow.setFixedSize(24, 26)
         self.label = QLabel(title)
         self.label.setObjectName("navGroupText")
-        self.label.setLayoutDirection(Qt.RightToLeft)
+        # Keep the header row left-to-right so the arrow stays at the left,
+        # while forcing the title to the physical right edge of the full row.
+        self.label.setLayoutDirection(Qt.LeftToRight)
         self.label.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
-        self.label.setStyleSheet("text-align: right;")
+        self.label.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
+        self.label.setContentsMargins(0, 0, 2, 0)
         self.label.setTextInteractionFlags(Qt.NoTextInteraction)
         row.addWidget(self.arrow, 0, Qt.AlignLeft)
         row.addWidget(self.label, 1, Qt.AlignVCenter)
