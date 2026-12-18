@@ -397,7 +397,7 @@ class LoansPage(CrudPage):
                    FROM Loans l JOIN Books b ON b.BookID=l.BookID JOIN Persons p ON p.PersonID=l.PersonID"""
             if not self.show_returned.isChecked(): sql += " WHERE (l.ReturnDate IS NULL OR TRIM(l.ReturnDate)='')"
             rows=c.execute(sql+" ORDER BY l.LoanID DESC").fetchall()
-        term=self.search.text().strip().casefold()
+        term=normalize_search_text(self.search.text())
         if term: rows=[r for r in rows if any(term in normalize_search_text(val(r[k])) for k in ("BookTitle","PersonName","LoanDate","DueDate","ReturnDate"))]
         self.grid.setRowCount(len(rows))
         for i,r in enumerate(rows):
