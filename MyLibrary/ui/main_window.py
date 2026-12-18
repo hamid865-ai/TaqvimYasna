@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-from PyQt5.QtWidgets import (QMainWindow, QWidget, QHBoxLayout, QVBoxLayout, QPushButton, QLabel, QStackedWidget, QMessageBox, QDialog, QComboBox, QGroupBox, QFrame, QGraphicsDropShadowEffect, QScrollArea, QSizePolicy, QToolButton)
+from PyQt5.QtWidgets import (QMainWindow, QWidget, QHBoxLayout, QVBoxLayout, QPushButton, QLabel, QStackedWidget, QMessageBox, QDialog, QComboBox, QGroupBox, QFrame, QGraphicsDropShadowEffect, QScrollArea, QSizePolicy, QToolButton, QButtonGroup)
 from PyQt5.QtGui import QColor
 from PyQt5.QtCore import Qt, pyqtSignal, QSettings
 from ui.dashboard import Dashboard
@@ -26,7 +26,9 @@ class NavGroupHeader(QWidget):
         self.arrow.setFixedSize(24, 26)
         self.label = QLabel(title)
         self.label.setObjectName("navGroupText")
+        self.label.setLayoutDirection(Qt.RightToLeft)
         self.label.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
+        self.label.setTextInteractionFlags(Qt.NoTextInteraction)
         row.addWidget(self.arrow, 0, Qt.AlignLeft)
         row.addWidget(self.label, 1)
         self.arrow.clicked.connect(self.toggle)
@@ -110,6 +112,10 @@ class MainWindow(QMainWindow):
             self.stack.addWidget(page)
             self.pages.append((title, page))
         self.dashboard.magicGroupSelected.connect(self.open_magic_group)
+        for page_title, page in self.pages:
+            if page_title == "امانت کتاب":
+                page.on_change = self.dashboard.refresh_stats
+                break
 
         # Navigation is scrollable; account controls stay in a separate,
         # fixed footer so long menus cannot push the user section around.
@@ -129,8 +135,13 @@ class MainWindow(QMainWindow):
         # Keep the dashboard visible and organize the remaining pages
         # into compact, collapsible accordion groups.
         dashboard_title, dashboard_page = self.pages[0]
+        self.nav_button_group = QButtonGroup(self)
+        self.nav_button_group.setExclusive(True)
         dashboard_button = QPushButton(dashboard_title)
         dashboard_button.setObjectName("navButton")
+        dashboard_button.setCheckable(True)
+        dashboard_button.setChecked(True)
+        self.nav_button_group.addButton(dashboard_button)
         dashboard_button.setLayoutDirection(Qt.RightToLeft)
         dashboard_button.setCursor(Qt.PointingHandCursor)
         dashboard_button.setMinimumHeight(41)
@@ -168,6 +179,8 @@ class MainWindow(QMainWindow):
                 index = page_indices[page_title]
                 button = QPushButton(page_title)
                 button.setObjectName("navButton")
+                button.setCheckable(True)
+                self.nav_button_group.addButton(button)
                 button.setLayoutDirection(Qt.RightToLeft)
                 button.setCursor(Qt.PointingHandCursor)
                 button.setMinimumHeight(34)
@@ -301,7 +314,9 @@ class MainWindow(QMainWindow):
 
     def activateMenu(self, index):
         for button in self.nav_buttons:
-            button.setProperty("active", button.property("pageIndex") == index)
+            active = int(button.property("pageIndex")) == int(index)
+            button.setChecked(active)
+            button.setProperty("active", "true" if active else "false")
             button.style().unpolish(button)
             button.style().polish(button)
             button.update()
