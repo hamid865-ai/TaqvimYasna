@@ -322,6 +322,7 @@ class BooksPage(CrudPage):
         b=QPushButton("مدیریت نویسندگان/مترجمان کتاب انتخاب‌شده")
         b.clicked.connect(self.manage_authors)
         self.layout().insertWidget(4,b)
+        self.refresh()
 
     def selected(self):
         row = self.grid.currentRow()
