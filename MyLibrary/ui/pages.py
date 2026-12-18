@@ -8,6 +8,7 @@ from pathlib import Path
 from datetime import datetime
 from PyQt5.QtCore import Qt, QTimer, QDate, QTime
 from ui.jalali_calendar import JalaliDateEdit
+from ui.search_widgets import attach_persian_prefix_search
 
 from PyQt5.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushButton, QLineEdit,
@@ -53,7 +54,7 @@ class EditDialog(QDialog):
         self.adjustSize()
         self.setMaximumHeight(self.sizeHint().height() + 8)
 
-    def _compact_control(self, widget, height=30):
+    def _compact_control(self, widget, height=38):
         widget.setMinimumHeight(height)
         widget.setMaximumHeight(height)
         return widget
@@ -87,14 +88,8 @@ class EditDialog(QDialog):
                 w.addItem(val(r[1]), r[0])
             idx = w.findData(v)
             w.setCurrentIndex(idx if idx >= 0 else 0)
-            w.lineEdit().setAlignment(Qt.AlignRight)
-            completer = QCompleter(w.model(), w)
-            completer.setCompletionMode(QCompleter.PopupCompletion)
-            completer.setFilterMode(Qt.MatchStartsWith)
-            completer.setCaseSensitivity(Qt.CaseInsensitive)
-            completer.setMaxVisibleItems(14)
-            w.setCompleter(completer)
-            return self._compact_control(w)
+            attach_persian_prefix_search(w)
+            return self._compact_control(w, 38)
         if kind == "date":
             w = JalaliDateEdit()
             w.setMinimumDate(QDate(1900, 1, 1))
@@ -106,7 +101,7 @@ class EditDialog(QDialog):
             else:
                 w.setSpecialValueText("—")
                 w.setDate(w.minimumDate())
-            return self._compact_control(w, 34)
+            return self._compact_control(w, 38)
         if kind == "datetime":
             w = QWidget()
             row = QHBoxLayout(w)
@@ -122,10 +117,10 @@ class EditDialog(QDialog):
                 if len(parts) > 1:
                     qt = QTime.fromString(parts[1][:5], "HH:mm")
                     if qt.isValid(): te.setTime(qt)
-            te.setMinimumHeight(30); te.setMaximumHeight(34)
+            te.setMinimumHeight(34); te.setMaximumHeight(38)
             row.addWidget(de, 2); row.addWidget(te, 1)
             w.date_edit, w.time_edit = de, te
-            return self._compact_control(w, 36)
+            return self._compact_control(w, 40)
         if kind == "bool":
             w = QCheckBox("فعال")
             w.setChecked(bool(v) if v is not None else True)
@@ -166,7 +161,7 @@ class EditDialog(QDialog):
             row.addWidget(path_edit, 1)
             row.addWidget(browse)
             w.path_edit = path_edit
-            return self._compact_control(w, 32)
+            return self._compact_control(w, 38)
         if kind == "int":
             w = QSpinBox(); w.setRange(0, 999999999); w.setValue(int(v or 0))
             return self._compact_control(w)
@@ -386,7 +381,8 @@ class BooksPage(CrudPage):
 
 class LoansPage(CrudPage):
     def __init__(self,db):
-        specs=[("BookID","کتاب","fk_search",True,"Books","BookID","Title"),("PersonID","امانت‌گیرنده","fk",True,"Persons","PersonID","FullName"),("LoanDate","تاریخ امانت","date",True),("DueDate","مهلت بازگشت","date"),("ReturnDate","تاریخ بازگشت","date"),("Notes","توضیحات","memo")]
+        self.on_change = None
+        specs=[("BookID","کتاب","fk_search",True,"Books","BookID","Title"),("PersonID","امانت‌گیرنده","fk_search",True,"Persons","PersonID","FullName"),("LoanDate","تاریخ امانت","date",True),("DueDate","مهلت بازگشت","date"),("ReturnDate","تاریخ بازگشت","date"),("Notes","توضیحات","memo")]
         super().__init__(db,"امانت کتاب","Loans","LoanID",specs,[("BookID","کتاب"),("PersonID","امانت‌گیرنده"),("LoanDate","تاریخ امانت"),("DueDate","مهلت بازگشت"),("ReturnDate","تاریخ بازگشت")])
         self.show_returned=QCheckBox("نمایش امانت‌های برگشتی")
         self.show_returned.toggled.connect(self.refresh)
@@ -427,8 +423,11 @@ class LoansPage(CrudPage):
     def after_change(self):
         with self.db.session() as c:
             c.execute("""UPDATE Books SET Status=CASE WHEN EXISTS(
-                         SELECT 1 FROM Loans l WHERE l.BookID=Books.BookID AND (l.ReturnDate IS NULL OR TRIM(l.ReturnDate)=''))
+                         SELECT 1 FROM Loans l WHERE l.BookID=Books.BookID
+                         AND COALESCE(TRIM(l.ReturnDate),'')='')
                          THEN 'loaned' ELSE 'available' END""")
+        if callable(self.on_change):
+            self.on_change()
 
     def return_book(self):
         lid=self.selected()
@@ -568,7 +567,7 @@ class ReadingPage(QWidget):
         tabs = QTabWidget()
         sessions = CrudPage(db, "جلسات مطالعه", "ReadingSessions", "SessionID",
             [("BookID","کتاب","fk",True,"Books","BookID","Title"),
-             ("PersonID","شخص","fk",False,"Persons","PersonID","FullName"),
+             ("PersonID","شخص","fk_search",False,"Persons","PersonID","FullName"),
              ("SessionDate","تاریخ مطالعه","date",True),
              ("PagesRead","تعداد صفحات خوانده‌شده","int"),
              ("StartPage","از صفحه","int"),("EndPage","تا صفحه","int"),
