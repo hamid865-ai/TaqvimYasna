@@ -113,7 +113,7 @@ class MainWindow(QMainWindow):
             # is aligned to the right edge of the button.
             header.setLayoutDirection(Qt.LeftToRight)
             header.setToolButtonStyle(Qt.ToolButtonTextBesideIcon)
-            header.setStyleSheet("QToolButton { text-align: right; padding-left: 12px; padding-right: 10px; }")
+            header.setStyleSheet("QToolButton { text-align: right; padding-left: 12px; padding-right: 10px; } QToolButton:checked { background: #D9AD4F; color: #14283C; }")
             header.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
             header.setArrowType(Qt.RightArrow)
             header.setCheckable(True)
