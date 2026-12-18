@@ -66,9 +66,10 @@ def app_stylesheet(theme_id):
         font-weight: bold; text-align: right;
     }
     QPushButton#navButton:hover { background: %(panel_alt)s; border: 1px solid %(accent)s; }
-    QPushButton#navButton[active="true"] {
+    QPushButton#navButton[active="true"], QPushButton#navButton:checked {
         background: %(accent)s; color: %(sidebar)s; border: 2px solid %(accent_text)s;
     }
+    QLabel#navGroupText { color: %(accent_text)s; }
     QWidget#navContent { background: transparent; }
     QWidget#navGroupHeader {
         background: %(panel_alt)s; color: %(accent_text)s;
