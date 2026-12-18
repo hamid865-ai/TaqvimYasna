@@ -330,6 +330,8 @@ class BooksPage(CrudPage):
         return item.data(Qt.UserRole) if item else None
 
     def refresh(self):
+        if not hasattr(self, "bulk_select"):
+            return CrudPage.refresh(self)
         if not hasattr(self, "grid"):
             return
         with self.db.session() as c:
