@@ -2,7 +2,7 @@
 import sys, os, sqlite3, calendar
 from datetime import date, datetime, timedelta
 from PyQt5.QtCore import Qt, QDate
-from PyQt5.QtGui import QFont
+from PyQt5.QtGui import QFont, QColor
 from PyQt5.QtWidgets import (QApplication, QMainWindow, QWidget, QVBoxLayout, QHBoxLayout,
     QLabel, QPushButton, QStackedWidget, QFrame, QTableWidget, QTableWidgetItem,
     QHeaderView, QDialog, QLineEdit, QTextEdit, QComboBox, QDateEdit, QTimeEdit,
@@ -147,7 +147,9 @@ class Main(QMainWindow):
     def refresh_all(self):
         rows=self.store.tasks(); today=date.today().isoformat(); done=sum(r["done"] for r in rows); pending=len(rows)-done
         overdue=sum((not r["done"] and r["due"][:10]<today) for r in rows)
-        if hasattr(self,"dash_summary"): self.dash_summary.setText("امروز: %s    |    کل برنامه‌ها: %s    |    انجام‌شده: %s    |    باقی‌مانده: %s    |    عقب‌افتاده: %s"%(date.today().strftime("%Y/%m/%d"),len(rows),done,pending,overdue))
+        if hasattr(self,"dash_summary"):
+            ty,tm,td=g2j(date.today().year,date.today().month,date.today().day)
+            self.dash_summary.setText("امروز: %04d/%02d/%02d    |    کل برنامه‌ها: %s    |    انجام‌شده: %s    |    باقی‌مانده: %s    |    عقب‌افتاده: %s"%(ty,tm,td,len(rows),done,pending,overdue))
         for table in [getattr(self,"task_table",None),getattr(self,"dash_list",None)]:
             if table is None:continue
             chosen=rows if table is self.task_table else [r for r in rows if not r["done"]][:8]
@@ -163,17 +165,25 @@ class Main(QMainWindow):
         self.refresh_calendar();self.refresh_notes()
     def refresh_calendar(self):
         if not hasattr(self,"calendar_table"):return
-        now=date.today(); jy,jm,jd=g2j(now.year,now.month,now.day); self.month_label.setText("ماه جاری: %04d/%02d  (نمایش روزهای میلادی متناظر)"%(jy,jm))
-        first=date(now.year,now.month,1); offset=(first.weekday()+2)%7; days=calendar.monthrange(now.year,now.month)[1]
+        now=date.today(); jy,jm,jd=g2j(now.year,now.month,now.day)
+        self.month_label.setText("تقویم شمسی: %04d/%02d"%(jy,jm))
+        first=j2g(jy,jm,1)
+        if jm<12: next_first=j2g(jy,jm+1,1)
+        else: next_first=j2g(jy+1,1,1)
+        days=(next_first-first).days
+        offset=(first.weekday()+2)%7
         self.calendar_table.clearContents()
         byday={}
         for r in self.store.tasks():
-            dt=datetime.fromisoformat(r["due"]);byday.setdefault(dt.date().day,[]).append(r["title"])
+            dt=datetime.fromisoformat(r["due"]); ty,tm,td=g2j(dt.year,dt.month,dt.day)
+            if ty==jy and tm==jm: byday.setdefault(td,[]).append(r["title"])
         for day in range(1,days+1):
             pos=offset+day-1; row=pos//7; col=pos%7
-            jy2,jm2,jd2=g2j(now.year,now.month,day); txt=fa_num("%02d/%02d"%(jm2,jd2))
-            names=byday.get(day,[]); cell=QTableWidgetItem(txt+("\n"+"، ".join(names[:2]) if names else ""));cell.setTextAlignment(Qt.AlignCenter)
-            if day==now.day:cell.setBackground(__import__("PyQt5").QtGui.QColor("#F3E6C7"))
+            names=byday.get(day,[])
+            cell=QTableWidgetItem(fa_num(str(day))+("\n"+"، ".join(names[:2]) if names else ""))
+            cell.setTextAlignment(Qt.AlignCenter)
+            if day==jd:cell.setBackground(QColor("#F3E6C7"))
+            if names:cell.setToolTip("\n".join(names))
             self.calendar_table.setItem(row,col,cell)
     def toggle_selected(self):
         row=self.task_table.currentRow()
