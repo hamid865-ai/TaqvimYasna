@@ -941,7 +941,7 @@ class BookRoulettePage(QWidget):
                      AND NOT EXISTS(SELECT 1 FROM StudyExclusions x
                                     WHERE x.UserID=? AND x.BookID=b.BookID)
                    ORDER BY RANDOM() LIMIT 1""",
-                (self.user["UserID"], self.user["UserID"])
+                (self.user["UserID"], self.user["UserID"], self.user["UserID"])
             ).fetchone()
         if not row:
             self.current_book = None
