@@ -96,11 +96,9 @@ class EditDialog(QDialog):
             if v:
                 parsed = QDate.fromString(val(v), "yyyy-MM-dd")
                 w.setDate(parsed if parsed.isValid() else QDate.currentDate())
-            elif len(s) > 3 and s[3]:
-                w.setDate(QDate.currentDate())
             else:
-                w.setSpecialValueText("—")
-                w.setDate(w.minimumDate())
+                # New date fields default to today in the Jalali display.
+                w.setDate(QDate.currentDate())
             return self._compact_control(w, 38)
         if kind == "datetime":
             w = QWidget()
