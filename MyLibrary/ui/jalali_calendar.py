@@ -27,7 +27,7 @@ def gregorian_to_jalali(gy, gm, gd):
 
 def jalali_to_gregorian(jy, jm, jd):
     jy += 1595
-    days = -355668 + 365*jy + (jy//33)*8 + ((jy%33+3)//4) + jd
+    days = -355668 + 365*jy + (jy//33)*8 + ((jy%33+3)//4) + (jd - 1)
     days += (jm-1)*31 if jm < 7 else 186 + (jm-7)*30
     gy = 400*(days//146097)
     days %= 146097
