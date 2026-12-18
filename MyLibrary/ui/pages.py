@@ -311,9 +311,95 @@ class BooksPage(CrudPage):
         super().__init__(db,"مدیریت کتاب‌ها","Books","BookID",specs,[("Title","عنوان"),("ISBN","شابک"),("PublicationYear","سال"),("Language","زبان"),("Status","وضعیت")])
         self.grid.doubleClicked.disconnect()
         self.grid.doubleClicked.connect(self.show_details)
+        self.grid.insertColumn(0)
+        self.grid.setHorizontalHeaderLabels(["انتخاب", "شناسه"] + [x[1] for x in self.columns])
+        self.grid.setColumnHidden(1, True)
+        self.grid.setSelectionMode(QTableWidget.SingleSelection)
+        self.bulk_select = QPushButton("انتخاب همه کتاب‌ها")
+        self.bulk_select.clicked.connect(self.toggle_select_all)
+        self.bulk_delete = QPushButton("حذف کتاب‌های تیک‌خورده")
+        self.bulk_delete.clicked.connect(self.delete_checked_books)
+        self.layout().insertWidget(2, self.bulk_select)
+        self.layout().insertWidget(3, self.bulk_delete)
         b=QPushButton("مدیریت نویسندگان/مترجمان کتاب انتخاب‌شده")
         b.clicked.connect(self.manage_authors)
-        self.layout().insertWidget(2,b)
+        self.layout().insertWidget(4,b)
+
+    def selected(self):
+        row = self.grid.currentRow()
+        item = self.grid.item(row, 1) if row >= 0 else None
+        return item.data(Qt.UserRole) if item else None
+
+    def refresh(self):
+        if not hasattr(self, "grid"):
+            return
+        with self.db.session() as c:
+            rows = c.execute('SELECT * FROM "Books" ORDER BY "BookID" DESC').fetchall()
+        term = normalize_search_text(self.search.text())
+        if term:
+            rows = [r for r in rows if any(term in normalize_search_text(val(r[k]))
+                    for k, _ in self.columns)]
+        self.grid.setRowCount(len(rows))
+        for i, record in enumerate(rows):
+            check = QTableWidgetItem()
+            check.setFlags(Qt.ItemIsEnabled | Qt.ItemIsUserCheckable)
+            check.setCheckState(Qt.Unchecked)
+            self.grid.setItem(i, 0, check)
+            identity = QTableWidgetItem(val(record["BookID"]))
+            identity.setData(Qt.UserRole, record["BookID"])
+            self.grid.setItem(i, 1, identity)
+            for j, (key, label) in enumerate(self.columns, 2):
+                self.grid.setItem(i, j, QTableWidgetItem(val(record[key]) if key in record.keys() else ""))
+        self.grid.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
+        self.grid.setColumnWidth(0, 65)
+        self.status.setText("تعداد کتاب‌ها: %d" % len(rows))
+
+    def toggle_select_all(self):
+        checks = [self.grid.item(row, 0) for row in range(self.grid.rowCount())]
+        if not checks:
+            return
+        target = Qt.Unchecked if all(x.checkState() == Qt.Checked for x in checks) else Qt.Checked
+        for item in checks:
+            item.setCheckState(target)
+        self.bulk_select.setText("لغو انتخاب همه" if target == Qt.Checked else "انتخاب همه کتاب‌ها")
+
+    def delete_checked_books(self):
+        book_ids = []
+        for row in range(self.grid.rowCount()):
+            check = self.grid.item(row, 0)
+            identity = self.grid.item(row, 1)
+            if check and identity and check.checkState() == Qt.Checked:
+                book_ids.append(identity.data(Qt.UserRole))
+        if not book_ids:
+            QMessageBox.information(self, "انتخاب کتاب", "ابتدا یک یا چند کتاب را تیک بزن.")
+            return
+        answer = QMessageBox.question(
+            self, "تأیید حذف گروهی",
+            "آیا از حذف %d کتاب انتخاب‌شده از فهرست اصلی کتابخانه مطمئنی؟\nاین عملیات قابل بازگشت نیست." % len(book_ids),
+            QMessageBox.Yes | QMessageBox.No, QMessageBox.No)
+        if answer != QMessageBox.Yes:
+            return
+        try:
+            with self.db.session() as c:
+                placeholders = ",".join("?" for _ in book_ids)
+                linked = c.execute(
+                    "SELECT COUNT(*) FROM Loans WHERE BookID IN (%s)" % placeholders, book_ids
+                ).fetchone()[0]
+                sessions = c.execute(
+                    "SELECT COUNT(*) FROM ReadingSessions WHERE BookID IN (%s)" % placeholders, book_ids
+                ).fetchone()[0]
+                reviews = c.execute(
+                    "SELECT COUNT(*) FROM Reviews WHERE BookID IN (%s)" % placeholders, book_ids
+                ).fetchone()[0]
+                if linked or sessions or reviews:
+                    raise ValueError("بعضی کتاب‌ها سابقه امانت، مطالعه یا نقد دارند. برای حفظ سوابق، ابتدا این سوابق را تعیین تکلیف کن.")
+                c.execute("DELETE FROM Books WHERE BookID IN (%s)" % placeholders, book_ids)
+            self.after_change()
+            self.refresh()
+            self.bulk_select.setText("انتخاب همه کتاب‌ها")
+            QMessageBox.information(self, "حذف انجام شد", "%d کتاب حذف شد." % len(book_ids))
+        except Exception as exc:
+            QMessageBox.warning(self, "حذف انجام نشد", str(exc))
 
     def show_details(self, index=None):
         bid = self.selected()
