@@ -9,6 +9,7 @@ from html.parser import HTMLParser
 from datetime import datetime, date, timedelta
 from PyQt5.QtWidgets import QFileDialog
 from config import DATA_DIR
+from ui.search_widgets import attach_persian_prefix_search
 from PyQt5.QtCore import Qt, QTimer, QRectF
 from PyQt5.QtGui import QPainter, QColor, QPen, QFont
 from PyQt5.QtWidgets import (
@@ -290,6 +291,7 @@ class QuestionEntryDialog(QDialog):
         root = QVBoxLayout(self)
         form = QFormLayout()
         self.book = QComboBox()
+        attach_persian_prefix_search(self.book)
         with db.session() as c:
             books = c.execute("SELECT BookID,Title FROM Books ORDER BY Title").fetchall()
         for book in books:
@@ -461,6 +463,7 @@ class StudyPage(QWidget):
         root.addWidget(title)
         form = QHBoxLayout()
         self.book = QComboBox()
+        attach_persian_prefix_search(self.book)
         self.start_page = QSpinBox()
         self.start_page.setRange(0, 1000000)
         self.start_page.setValue(1)
