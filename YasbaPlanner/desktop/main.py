@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 import sys, os, sqlite3, calendar
 from datetime import date, datetime, timedelta
-from PyQt5.QtCore import Qt, QDate
+from PyQt5.QtCore import Qt, QDate, QTime
 from PyQt5.QtGui import QFont, QColor
 from PyQt5.QtWidgets import (QApplication, QMainWindow, QWidget, QVBoxLayout, QHBoxLayout,
     QLabel, QPushButton, QStackedWidget, QFrame, QTableWidget, QTableWidgetItem,
@@ -83,7 +83,7 @@ class TaskDialog(QDialog):
         self.desc=QTextEdit(); self.desc.setMaximumHeight(75)
         self.date=QLineEdit(); jy,jm,jd=g2j(date.today().year,date.today().month,date.today().day)
         self.date.setText("%04d/%02d/%02d"%(jy,jm,jd)); self.date.setPlaceholderText("۱۴۰۵/۰۱/۰۱")
-        self.time=QTimeEdit(); self.time.setDisplayFormat("HH:mm"); self.time.setTime(datetime.now().time())
+        self.time=QTimeEdit(); self.time.setDisplayFormat("HH:mm"); self.time.setTime(QTime.currentTime())
         self.priority=QComboBox(); self.priority.addItems(["کم","متوسط","زیاد","فوری"])
         self.category=QComboBox(); self.category.addItems(["شخصی","کاری","خانواده","سلامتی","مطالعه","مالی","متفرقه"])
         form.addRow("عنوان:",self.title); form.addRow("توضیحات:",self.desc); form.addRow("تاریخ شمسی:",self.date)
@@ -156,7 +156,10 @@ class Main(QMainWindow):
             table.setRowCount(len(chosen))
             for i,r in enumerate(chosen):
                 dt=datetime.fromisoformat(r["due"]); jy,jm,jd=g2j(dt.year,dt.month,dt.day); when="%04d/%02d/%02d %02d:%02d"%(jy,jm,jd,dt.hour,dt.minute)
-                vals=[("✓" if r["done"] else "○"),r["title"],when,r["priority"],r["category"],r["description"],str(r["id"])]
+                if table is self.dash_list:
+                    vals=[r["title"],when,r["priority"],("انجام‌شده" if r["done"] else "در انتظار")]
+                else:
+                    vals=[("✓" if r["done"] else "○"),r["title"],when,r["priority"],r["category"],r["description"],str(r["id"])]
                 for c,val in enumerate(vals):
                     item=QTableWidgetItem(str(val));item.setTextAlignment(Qt.AlignCenter)
                     if r["done"]: item.setForeground(Qt.gray)
