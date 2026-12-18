@@ -182,6 +182,9 @@ class JalaliDateEdit(QWidget):
             y,m,d = gregorian_to_jalali(self._date.year(),self._date.month(),self._date.day())
             self.line_edit.setText("%s/%s/%s" % (fa(y),fa("%02d"%m),fa("%02d"%d)))
     def open_calendar(self):
-        dialog = JalaliCalendarDialog(self._date, self)
+        initial = self._date
+        if self._special and self._date == self._minimum:
+            initial = QDate.currentDate()
+        dialog = JalaliCalendarDialog(initial, self)
         if dialog.exec_() == QDialog.Accepted:
             self.setDate(dialog.selected)
