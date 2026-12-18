@@ -152,6 +152,7 @@ class JalaliDateEdit(QWidget):
         row = QHBoxLayout(self); row.setContentsMargins(0,0,0,0); row.setSpacing(3)
         self.line_edit = QLineEdit(); self.line_edit.setReadOnly(True)
         self.line_edit.setAlignment(Qt.AlignCenter)
+        self.line_edit.setStyleSheet("font-family: Tahoma; font-size: 11pt; font-weight: bold;")
         self.button = QToolButton(); self.button.setText("▾"); self.button.setFixedWidth(28)
         row.addWidget(self.line_edit, 1); row.addWidget(self.button)
         self.button.clicked.connect(self.open_calendar)
