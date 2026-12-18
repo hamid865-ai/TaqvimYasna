@@ -809,9 +809,18 @@ class BookRoulettePage(QWidget):
         list_title = QLabel("فهرست کتاب‌های انتخاب‌شده من")
         list_title.setObjectName("pageTitle")
         root.addWidget(list_title)
-        self.selected_grid = QTableWidget(0, 3)
-        self.selected_grid.setHorizontalHeaderLabels(["عنوان کتاب", "تاریخ انتخاب", "وضعیت"])
+        selection_actions = QHBoxLayout()
+        remove_selection = QPushButton("حذف کتاب انتخاب‌شده از فهرست")
+        remove_selection.clicked.connect(self.remove_selection)
+        selection_actions.addWidget(remove_selection)
+        selection_actions.addStretch(1)
+        root.addLayout(selection_actions)
+        self.selected_grid = QTableWidget(0, 4)
+        self.selected_grid.setHorizontalHeaderLabels(["شناسه", "عنوان کتاب", "تاریخ انتخاب", "وضعیت"])
+        self.selected_grid.setColumnHidden(0, True)
         self.selected_grid.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
+        self.selected_grid.setSelectionBehavior(QTableWidget.SelectRows)
+        self.selected_grid.setSelectionMode(QTableWidget.SingleSelection)
         self.selected_grid.setEditTriggers(QTableWidget.NoEditTriggers)
         self.selected_grid.setMaximumHeight(190)
         root.addWidget(self.selected_grid)
@@ -820,7 +829,7 @@ class BookRoulettePage(QWidget):
     def refresh_selections(self):
         with self.db.session() as c:
             rows = c.execute(
-                """SELECT b.Title,s.SelectedAt,s.Status FROM BookSelections s
+                """SELECT s.BookID,b.Title,s.SelectedAt,s.Status FROM BookSelections s
                    JOIN Books b ON b.BookID=s.BookID WHERE s.UserID=?
                    AND s.Status IN ('selected','completed') ORDER BY s.SelectedAt DESC""",
                 (self.user["UserID"],)
@@ -828,8 +837,28 @@ class BookRoulettePage(QWidget):
         self.selected_grid.setRowCount(len(rows))
         for i, row in enumerate(rows):
             status = "تمام‌شده" if row["Status"] == "completed" else "در فهرست مطالعه"
-            for j, value in enumerate([row["Title"], row["SelectedAt"], status]):
-                self.selected_grid.setItem(i, j, QTableWidgetItem(str(value)))
+            values = [row["BookID"], row["Title"], row["SelectedAt"], status]
+            for j, value in enumerate(values):
+                item = QTableWidgetItem(str(value))
+                if j == 0: item.setData(Qt.UserRole, row["BookID"])
+                self.selected_grid.setItem(i, j, item)
+
+    def remove_selection(self):
+        row = self.selected_grid.currentRow()
+        if row < 0:
+            QMessageBox.information(self, "انتخاب کتاب", "ابتدا کتاب موردنظر را از فهرست انتخاب کنید.")
+            return
+        book_id = self.selected_grid.item(row, 0).data(Qt.UserRole)
+        if self.selected_grid.item(row, 3).text() == "تمام‌شده":
+            QMessageBox.information(self, "کتاب تمام‌شده", "کتاب‌های تمام‌شده از سوابق مطالعه و امتیاز شما حذف نمی‌شوند.")
+            return
+        if QMessageBox.question(self, "تأیید حذف", "این کتاب از فهرست مطالعه شما حذف شود؟",
+                                QMessageBox.Yes | QMessageBox.No, QMessageBox.No) != QMessageBox.Yes:
+            return
+        with self.db.session() as c:
+            c.execute("UPDATE BookSelections SET Status='rejected' WHERE UserID=? AND BookID=? AND Status='selected'",
+                      (self.user["UserID"], book_id))
+        self.refresh_selections()
 
     def draw(self):
         with self.db.session() as c:
