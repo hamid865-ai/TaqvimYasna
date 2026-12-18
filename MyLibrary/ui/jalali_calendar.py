@@ -9,7 +9,7 @@ from PyQt5.QtWidgets import (QWidget, QHBoxLayout, QLineEdit, QToolButton, QDial
 def gregorian_to_jalali(gy, gm, gd):
     g_days = [0,31,59,90,120,151,181,212,243,273,304,334]
     gy2 = gy - 1600
-    days = 365*gy2 + (gy2+3)//4 - (gy2+99)//100 + (gy2+399)//400 + gd + g_days[gm-1]
+    days = 365*gy2 + (gy2+3)//4 - (gy2+99)//100 + (gy2+399)//400 + (gd - 1) + g_days[gm-1]
     if gm > 2 and ((gy%4 == 0 and gy%100 != 0) or gy%400 == 0):
         days += 1
     days -= 79
@@ -48,7 +48,7 @@ def jalali_to_gregorian(jy, jm, jd):
     while gm <= 12 and gd > month_days[gm-1]:
         gd -= month_days[gm-1]
         gm += 1
-    return QDate(gy, gm, gd)
+    return QDate(gy, gm, gd).addDays(1)
 
 
 _DIGITS = str.maketrans("0123456789", "۰۱۲۳۴۵۶۷۸۹")
