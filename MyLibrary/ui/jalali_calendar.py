@@ -109,7 +109,8 @@ class JalaliCalendarDialog(QDialog):
             label = QLabel(day_name); label.setAlignment(Qt.AlignCenter)
             label.setMinimumHeight(25); self.grid.addWidget(label, 0, col)
         first = jalali_to_gregorian(self.view_year, self.view_month, 1)
-        offset = first.dayOfWeek() % 7 + 1
+        # Qt: Monday=1..Sunday=7; Persian week starts Saturday.
+        offset = (first.dayOfWeek() + 1) % 7
         if self.view_month <= 6:
             count = 31
         elif self.view_month <= 11:
