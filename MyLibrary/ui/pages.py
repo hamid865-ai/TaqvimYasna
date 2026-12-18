@@ -8,7 +8,7 @@ from pathlib import Path
 from datetime import datetime
 from PyQt5.QtCore import Qt, QTimer, QDate, QTime
 from ui.jalali_calendar import JalaliDateEdit
-from ui.search_widgets import attach_persian_prefix_search
+from ui.search_widgets import attach_persian_prefix_search, normalize_search_text
 
 from PyQt5.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushButton, QLineEdit,
@@ -251,8 +251,8 @@ class CrudPage(QWidget):
         if not hasattr(self,"grid"): return
         with self.db.session() as c:
             rows=c.execute('SELECT * FROM "%s" ORDER BY "%s" DESC'%(self.table,self.pk)).fetchall()
-        term=self.search.text().strip().casefold()
-        if term: rows=[r for r in rows if any(term in val(r[k]).casefold() for k,_ in self.columns)]
+        term=normalize_search_text(self.search.text())
+        if term: rows=[r for r in rows if any(term in normalize_search_text(val(r[k])) for k,_ in self.columns)]
         self.grid.setRowCount(len(rows))
         for i,r in enumerate(rows):
             it=QTableWidgetItem(val(r[self.pk])); it.setData(Qt.UserRole,r[self.pk]); self.grid.setItem(i,0,it)
@@ -398,7 +398,7 @@ class LoansPage(CrudPage):
             if not self.show_returned.isChecked(): sql += " WHERE (l.ReturnDate IS NULL OR TRIM(l.ReturnDate)='')"
             rows=c.execute(sql+" ORDER BY l.LoanID DESC").fetchall()
         term=self.search.text().strip().casefold()
-        if term: rows=[r for r in rows if any(term in val(r[k]).casefold() for k in ("BookTitle","PersonName","LoanDate","DueDate","ReturnDate"))]
+        if term: rows=[r for r in rows if any(term in normalize_search_text(val(r[k])) for k in ("BookTitle","PersonName","LoanDate","DueDate","ReturnDate"))]
         self.grid.setRowCount(len(rows))
         for i,r in enumerate(rows):
             it=QTableWidgetItem(val(r["LoanID"])); it.setData(Qt.UserRole,r["LoanID"]); self.grid.setItem(i,0,it)
@@ -479,22 +479,24 @@ class SearchPage(QWidget):
         self.grid=QTableWidget(0,6); self.grid.setHorizontalHeaderLabels(["شناسه","عنوان","نویسنده/مترجم","ناشر","دسته","وضعیت"]); self.grid.setColumnHidden(0,True); self.grid.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch); root.addWidget(self.grid,1)
         self.info=QLabel("عبارت جستجو را وارد کنید."); root.addWidget(self.info)
     def search(self):
-        term="%"+self.q.text().strip()+"%"
-        sql="""SELECT b.BookID,b.Title,
+        needle = normalize_search_text(self.q.text())
+        sql = """SELECT b.BookID,b.Title,
         COALESCE((SELECT group_concat(a.FullName || ' (' || ba.Role || ')', ', ') FROM BookAuthors ba JOIN Authors a ON a.AuthorID=ba.AuthorID WHERE ba.BookID=b.BookID),''),
         COALESCE(p.PublisherName,''),COALESCE(c.CategoryName,''),b.Status
         FROM Books b LEFT JOIN Publishers p ON p.PublisherID=b.PublisherID
         LEFT JOIN Categories c ON c.CategoryID=b.CategoryID
-        WHERE b.Title LIKE ? OR COALESCE(b.ISBN,'') LIKE ? OR COALESCE(b.Language,'') LIKE ?
-        OR COALESCE(b.Description,'') LIKE ? OR COALESCE(p.PublisherName,'') LIKE ?
-        OR COALESCE(c.CategoryName,'') LIKE ? OR EXISTS(SELECT 1 FROM BookAuthors ba JOIN Authors a ON a.AuthorID=ba.AuthorID WHERE ba.BookID=b.BookID AND a.FullName LIKE ?)
         ORDER BY b.Title"""
-        with self.db.session() as c: rows=c.execute(sql,(term,)*7).fetchall()
+        with self.db.session() as c:
+            rows = c.execute(sql).fetchall()
+        if needle:
+            rows = [r for r in rows if any(
+                needle in normalize_search_text(val(value)) for value in r
+            )]
         self.grid.setRowCount(len(rows))
         for i,r in enumerate(rows):
-            for j,x in enumerate(r): self.grid.setItem(i,j,QTableWidgetItem(val(x)))
-        self.info.setText("نتیجه: %d کتاب"%len(rows))
-
+            for j,x in enumerate(r):
+                self.grid.setItem(i,j,QTableWidgetItem(val(x)))
+        self.info.setText("نتیجه: %d کتاب" % len(rows))
 
 class ReportsPage(QWidget):
     def __init__(self,db):
