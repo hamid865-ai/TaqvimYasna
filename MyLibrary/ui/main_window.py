@@ -9,6 +9,49 @@ from ui.theme_manager import THEMES, app_stylesheet
 from ui.magic_effects import MagicEffects
 
 
+class NavGroupHeader(QWidget):
+    toggled = pyqtSignal(bool)
+    def __init__(self, title, parent=None):
+        super().__init__(parent)
+        self.setObjectName("navGroupHeader")
+        self.setLayoutDirection(Qt.LeftToRight)
+        self._checked = False
+        row = QHBoxLayout(self)
+        row.setContentsMargins(8, 2, 8, 2)
+        row.setSpacing(8)
+        self.arrow = QToolButton()
+        self.arrow.setObjectName("navGroupArrow")
+        self.arrow.setAutoRaise(True)
+        self.arrow.setArrowType(Qt.RightArrow)
+        self.arrow.setFixedSize(24, 26)
+        self.label = QLabel(title)
+        self.label.setObjectName("navGroupText")
+        self.label.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
+        row.addWidget(self.arrow, 0, Qt.AlignLeft)
+        row.addWidget(self.label, 1)
+        self.arrow.clicked.connect(self.toggle)
+        self.setCursor(Qt.PointingHandCursor)
+        self.setMinimumHeight(36)
+        self.setMaximumHeight(36)
+    def toggle(self):
+        self.setChecked(not self._checked)
+        self.toggled.emit(self._checked)
+    def setChecked(self, checked):
+        self._checked = bool(checked)
+        self.setProperty("checked", self._checked)
+        self.style().unpolish(self)
+        self.style().polish(self)
+        self.update()
+    def setArrowType(self, arrow_type):
+        self.arrow.setArrowType(arrow_type)
+    def mousePressEvent(self, event):
+        if event.button() == Qt.LeftButton:
+            self.toggle()
+            event.accept()
+        else:
+            super().mousePressEvent(event)
+
+
 class MainWindow(QMainWindow):
     logoutRequested = pyqtSignal()
     exitRequested = pyqtSignal()
@@ -93,6 +136,7 @@ class MainWindow(QMainWindow):
         dashboard_button.setMinimumHeight(41)
         dashboard_button.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
         dashboard_button.setProperty("active", True)
+        dashboard_button.setProperty("pageIndex", 0)
         dashboard_button.clicked.connect(lambda checked=False: self.activateMenu(0))
         nav_layout.addWidget(dashboard_button)
         self.nav_buttons.append(dashboard_button)
@@ -106,21 +150,10 @@ class MainWindow(QMainWindow):
         page_indices = {title: i for i, (title, page) in enumerate(self.pages)}
         self.nav_groups = []
         for group_title, page_titles in groups:
-            header = QToolButton()
-            header.setObjectName("navGroupHeader")
-            header.setText(group_title)
-            # Keep the disclosure arrow on the left while the Persian label
-            # is aligned to the right edge of the button.
-            header.setLayoutDirection(Qt.LeftToRight)
-            header.setToolButtonStyle(Qt.ToolButtonTextBesideIcon)
-            header.setStyleSheet("QToolButton { text-align: right; padding-left: 12px; padding-right: 10px; } QToolButton:checked { background: #D9AD4F; color: #14283C; }")
+            header = NavGroupHeader(group_title)
             header.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
             header.setArrowType(Qt.RightArrow)
-            header.setCheckable(True)
             header.setChecked(False)
-            header.setCursor(Qt.PointingHandCursor)
-            header.setMinimumHeight(36)
-            header.setMaximumHeight(36)
 
             group_box = QFrame()
             group_box.setObjectName("navGroupPanel")
@@ -141,6 +174,7 @@ class MainWindow(QMainWindow):
                 button.setMaximumHeight(36)
                 button.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
                 button.setProperty("active", False)
+                button.setProperty("pageIndex", index)
                 button.clicked.connect(lambda checked=False, i=index: self.activateMenu(i))
                 group_layout.addWidget(button)
                 self.nav_buttons.append(button)
@@ -266,8 +300,8 @@ class MainWindow(QMainWindow):
         dialog.exec_()
 
     def activateMenu(self, index):
-        for i, button in enumerate(self.nav_buttons):
-            button.setProperty("active", i == index)
+        for button in self.nav_buttons:
+            button.setProperty("active", button.property("pageIndex") == index)
             button.style().unpolish(button)
             button.style().polish(button)
             button.update()
