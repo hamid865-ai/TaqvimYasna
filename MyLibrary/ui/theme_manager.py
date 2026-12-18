@@ -70,13 +70,13 @@ def app_stylesheet(theme_id):
         background: %(accent)s; color: %(sidebar)s; border: 2px solid %(accent_text)s;
     }
     QWidget#navContent { background: transparent; }
-    QToolButton#navGroupHeader {
+    QWidget#navGroupHeader {
         background: %(panel_alt)s; color: %(accent_text)s;
         border: 1px solid %(accent)s; border-radius: 8px;
         padding: 7px 10px; font-size: 11px; font-weight: bold;
         text-align: right;
     }
-    QToolButton#navGroupHeader:hover, QToolButton#navGroupHeader:checked {
+    QWidget#navGroupHeader:hover, QWidget#navGroupHeader[checked="true"] {
         background: %(panel)s; border: 2px solid %(accent)s;
     }
     QFrame#navGroupPanel {
