@@ -33,20 +33,30 @@ def user_metrics(db, user_id):
                       COALESCE(SUM(PagesRead),0) AS pages,
                       COALESCE(SUM(CASE WHEN DurationSeconds>0 THEN PagesRead ELSE 0 END),0) AS timed_pages,
                       COUNT(*) AS sessions
-               FROM ReadingSessions WHERE UserID=?""", (user_id,)
+               FROM ReadingSessions r WHERE r.UserID=?
+                 AND NOT EXISTS (SELECT 1 FROM StudyExclusions x
+                                 WHERE x.UserID=r.UserID AND x.BookID=r.BookID)""", (user_id,)
         ).fetchone()
         completed = c.execute(
-            "SELECT COUNT(*) FROM UserBookProgress WHERE UserID=? AND Status='completed'",
+            """SELECT COUNT(*) FROM UserBookProgress p WHERE p.UserID=? AND p.Status='completed'
+               AND NOT EXISTS (SELECT 1 FROM StudyExclusions x
+                               WHERE x.UserID=p.UserID AND x.BookID=p.BookID)""",
             (user_id,)
         ).fetchone()[0]
         active_days = c.execute(
             """SELECT COUNT(DISTINCT SessionDate) FROM ReadingSessions
-               WHERE UserID=? AND SessionDate>=? AND DurationSeconds>0""",
+               WHERE UserID=? AND SessionDate>=? AND DurationSeconds>0
+                 AND NOT EXISTS (SELECT 1 FROM StudyExclusions x
+                                 WHERE x.UserID=ReadingSessions.UserID
+                                   AND x.BookID=ReadingSessions.BookID)""",
             (user_id, (date.today() - timedelta(days=29)).isoformat())
         ).fetchone()[0]
         first_quiz = c.execute(
             """SELECT AVG(q.Score) FROM QuizAttempts q
-               WHERE q.UserID=? AND q.AttemptID=(
+               WHERE q.UserID=?
+                 AND NOT EXISTS (SELECT 1 FROM StudyExclusions x
+                                 WHERE x.UserID=q.UserID AND x.BookID=q.BookID)
+                 AND q.AttemptID=(
                  SELECT MIN(q2.AttemptID) FROM QuizAttempts q2
                  WHERE q2.UserID=q.UserID AND q2.BookID=q.BookID
                )""", (user_id,)
@@ -477,6 +487,8 @@ class StudyPage(QWidget):
         self.start_button = QPushButton("شروع مطالعه")
         self.pause_button = QPushButton("مکث")
         self.finish_button = QPushButton("پایان و ذخیره جلسه")
+        self.remove_book_button = QPushButton("حذف کتاب از فهرست مطالعه")
+        self.remove_book_button.clicked.connect(self.remove_current_book)
         self.pause_button.setEnabled(False)
         self.finish_button.setEnabled(False)
         self.start_button.clicked.connect(self.start)
@@ -485,6 +497,7 @@ class StudyPage(QWidget):
         buttons.addWidget(self.start_button)
         buttons.addWidget(self.pause_button)
         buttons.addWidget(self.finish_button)
+        buttons.addWidget(self.remove_book_button)
         timer_layout.addLayout(buttons)
         root.addWidget(timer_box)
         actions = QHBoxLayout()
@@ -528,12 +541,56 @@ class StudyPage(QWidget):
         current = self.book.currentData() if hasattr(self, "book") else None
         self.book.clear()
         with self.db.session() as c:
-            rows = c.execute("SELECT BookID,Title FROM Books ORDER BY Title").fetchall()
+            rows = c.execute("""SELECT b.BookID,b.Title FROM Books b
+                            WHERE NOT EXISTS (SELECT 1 FROM StudyExclusions x
+                                              WHERE x.UserID=? AND x.BookID=b.BookID)
+                            ORDER BY b.Title""", (self.user["UserID"],)).fetchall()
         for row in rows:
             self.book.addItem(row["Title"], row["BookID"])
         idx = self.book.findData(current)
         if idx >= 0:
             self.book.setCurrentIndex(idx)
+
+    def remove_current_book(self):
+        book_id = self.book.currentData()
+        if book_id is None:
+            QMessageBox.information(self, "انتخاب کتاب", "ابتدا کتاب موردنظر را انتخاب کنید.")
+            return
+        if self.started_at is not None or self.running:
+            QMessageBox.warning(self, "جلسه فعال", "ابتدا جلسه مطالعه را پایان دهید یا آن را لغو کنید؛ هنگام فعال بودن زمان‌سنج حذف مجاز نیست.")
+            return
+        title = self.book.currentText()
+        answer = QMessageBox.question(
+            self, "حذف از فهرست مطالعه",
+            "کتاب «%s» از فهرست مطالعه این کاربر حذف شود؟\n\n"
+            "سوابق زمان، صفحات و آزمون این کتاب در گزارش‌ها و امتیازدهی محاسبه نخواهد شد. "
+            "اطلاعات خام برای حفظ سابقه در پایگاه داده باقی می‌ماند." % title,
+            QMessageBox.Yes | QMessageBox.No, QMessageBox.No
+        )
+        if answer != QMessageBox.Yes:
+            return
+        try:
+            with self.db.session() as c:
+                c.execute(
+                    """INSERT OR IGNORE INTO StudyExclusions(UserID,BookID)
+                       VALUES(?,?)""",
+                    (self.user["UserID"], book_id)
+                )
+                c.execute(
+                    """UPDATE BookSelections SET Status='rejected'
+                       WHERE UserID=? AND BookID=? AND Status IN ('selected','completed')""",
+                    (self.user["UserID"], book_id)
+                )
+                c.execute(
+                    "DELETE FROM UserBookProgress WHERE UserID=? AND BookID=?",
+                    (self.user["UserID"], book_id)
+                )
+            self.refresh_books()
+            self.refresh_history()
+            self.status.setText("کتاب از فهرست مطالعه حذف شد و آمار و امتیاز آن دیگر محاسبه نمی‌شود.")
+            QMessageBox.information(self, "حذف انجام شد", "کتاب از فهرست مطالعه حذف شد.")
+        except Exception as exc:
+            QMessageBox.critical(self, "خطا در حذف کتاب", str(exc))
 
     def start(self):
         if self.book.currentData() is None:
@@ -751,7 +808,10 @@ class StudyPage(QWidget):
             rows = c.execute(
                 """SELECT b.Title,r.SessionDate,r.PagesRead,r.DurationSeconds
                    FROM ReadingSessions r JOIN Books b ON b.BookID=r.BookID
-                   WHERE r.UserID=? ORDER BY r.SessionID DESC LIMIT 20""",
+                   WHERE r.UserID=?
+                     AND NOT EXISTS (SELECT 1 FROM StudyExclusions x
+                                     WHERE x.UserID=r.UserID AND x.BookID=r.BookID)
+                   ORDER BY r.SessionID DESC LIMIT 20""",
                 (self.user["UserID"],)
             ).fetchall()
         self.history.setRowCount(len(rows))
@@ -878,6 +938,8 @@ class BookRoulettePage(QWidget):
                      AND NOT EXISTS(SELECT 1 FROM UserBookProgress p
                                     WHERE p.UserID=? AND p.BookID=b.BookID
                                       AND p.Status='completed')
+                     AND NOT EXISTS(SELECT 1 FROM StudyExclusions x
+                                    WHERE x.UserID=? AND x.BookID=b.BookID)
                    ORDER BY RANDOM() LIMIT 1""",
                 (self.user["UserID"], self.user["UserID"])
             ).fetchone()
