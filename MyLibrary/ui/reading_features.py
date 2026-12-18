@@ -543,6 +543,9 @@ class StudyPage(QWidget):
     def refresh_books(self):
         current = self.book.currentData() if hasattr(self, "book") else None
         self.book.clear()
+        proxy = getattr(self.book, "_persian_search_proxy", None)
+        if proxy is not None:
+            proxy.set_query("")
         with self.db.session() as c:
             rows = c.execute("""SELECT b.BookID,b.Title FROM Books b
                             WHERE NOT EXISTS (SELECT 1 FROM StudyExclusions x
