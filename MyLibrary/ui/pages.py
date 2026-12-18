@@ -381,9 +381,9 @@ class BooksPage(CrudPage):
 
 class LoansPage(CrudPage):
     def __init__(self,db):
-        self.on_change = None
         specs=[("BookID","کتاب","fk_search",True,"Books","BookID","Title"),("PersonID","امانت‌گیرنده","fk_search",True,"Persons","PersonID","FullName"),("LoanDate","تاریخ امانت","date",True),("DueDate","مهلت بازگشت","date"),("ReturnDate","تاریخ بازگشت","date"),("Notes","توضیحات","memo")]
         super().__init__(db,"امانت کتاب","Loans","LoanID",specs,[("BookID","کتاب"),("PersonID","امانت‌گیرنده"),("LoanDate","تاریخ امانت"),("DueDate","مهلت بازگشت"),("ReturnDate","تاریخ بازگشت")])
+        self.on_change = None
         self.show_returned=QCheckBox("نمایش امانت‌های برگشتی")
         self.show_returned.toggled.connect(self.refresh)
         self.layout().insertWidget(2,self.show_returned)
