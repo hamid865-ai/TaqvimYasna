@@ -1,5 +1,5 @@
 'use strict';
-// Version 0.4.1: grouped numeric entry and separate due/payment year-month selectors.
+// Version 0.4.2: live grouped numeric entry, author credit, and separate due/payment year-month selectors.
 const $ = id => document.getElementById(id);
 const digits = s => String(s ?? '').replace(/[۰-۹]/g, d => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d));
 function formatNumericInput(input) {
