@@ -379,9 +379,10 @@ class LoansPage(CrudPage):
         self.show_returned.toggled.connect(self.refresh)
         self.layout().insertWidget(2,self.show_returned)
         b=QPushButton("ثبت بازگشت کتاب انتخاب‌شده"); b.clicked.connect(self.return_book); self.layout().insertWidget(3,b)
+        self.refresh()
 
     def refresh(self):
-        if not hasattr(self,"grid"): return
+        if not hasattr(self,"grid") or not hasattr(self,"show_returned"): return
         with self.db.session() as c:
             sql="""SELECT l.LoanID,b.Title AS BookTitle,p.FullName AS PersonName,l.LoanDate,l.DueDate,l.ReturnDate
                    FROM Loans l JOIN Books b ON b.BookID=l.BookID JOIN Persons p ON p.PersonID=l.PersonID"""
