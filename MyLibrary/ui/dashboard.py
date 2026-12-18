@@ -617,8 +617,10 @@ class Dashboard(QWidget):
         self.reading_card.value_label.setText(
             to_persian_digits(
                 self.db.scalar(
-                    "SELECT COUNT(DISTINCT BookID) "
-                    "FROM ReadingSessions"
+                    "SELECT COUNT(DISTINCT r.BookID) "
+                    "FROM ReadingSessions r "
+                    "WHERE NOT EXISTS (SELECT 1 FROM StudyExclusions x "
+                    "WHERE x.UserID=r.UserID AND x.BookID=r.BookID)"
                 )
             )
         )
