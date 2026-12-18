@@ -6,12 +6,12 @@ import shutil
 import uuid
 from pathlib import Path
 from datetime import datetime
-from PyQt5.QtCore import Qt, QTimer
+from PyQt5.QtCore import Qt, QTimer, QDate, QTime
 from PyQt5.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushButton, QLineEdit,
     QTableWidget, QTableWidgetItem, QHeaderView, QMessageBox, QDialog,
     QFormLayout, QComboBox, QTextEdit, QCheckBox, QSpinBox, QDoubleSpinBox,
-    QTabWidget, QFileDialog, QInputDialog
+    QTabWidget, QFileDialog, QInputDialog, QDateEdit, QTimeEdit, QCompleter
 )
 
 
@@ -76,6 +76,50 @@ class EditDialog(QDialog):
             idx = w.findData(v)
             if idx >= 0: w.setCurrentIndex(idx)
             return self._compact_control(w)
+        if kind == "fk_search":
+            w = QComboBox()
+            w.setEditable(True)
+            w.setInsertPolicy(QComboBox.NoInsert)
+            w.addItem("— جستجو و انتخاب کتاب —", None)
+            with self.db.session() as c:
+                rows = c.execute('SELECT "%s","%s" FROM "%s" ORDER BY "%s"' % (s[5], s[6], s[4], s[6])).fetchall()
+            for r in rows: w.addItem(val(r[1]), r[0])
+            idx = w.findData(v)
+            w.setCurrentIndex(idx if idx >= 0 else 0)
+            w.completer().setCompletionMode(QCompleter.PopupCompletion)
+            w.completer().setFilterMode(Qt.MatchContains)
+            w.completer().setCaseSensitivity(Qt.CaseInsensitive)
+            return self._compact_control(w)
+        if kind == "date":
+            w = QDateEdit()
+            w.setCalendarPopup(True)
+            w.setDisplayFormat("yyyy-MM-dd")
+            w.setMinimumDate(QDate(1900, 1, 1))
+            if v:
+                parsed = QDate.fromString(val(v), "yyyy-MM-dd")
+                w.setDate(parsed if parsed.isValid() else QDate.currentDate())
+            elif len(s) > 3 and s[3]: w.setDate(QDate.currentDate())
+            else:
+                w.setSpecialValueText("—")
+                w.setDate(w.minimumDate())
+            return self._compact_control(w)
+        if kind == "datetime":
+            w = QWidget()
+            row = QHBoxLayout(w)
+            row.setContentsMargins(0, 0, 0, 0)
+            de, te = QDateEdit(), QTimeEdit()
+            de.setCalendarPopup(True); de.setDisplayFormat("yyyy-MM-dd"); de.setDate(QDate.currentDate())
+            te.setDisplayFormat("HH:mm"); te.setTime(QTime.currentTime())
+            if v:
+                parts = val(v).split(" ", 1)
+                qd = QDate.fromString(parts[0], "yyyy-MM-dd")
+                if qd.isValid(): de.setDate(qd)
+                if len(parts) > 1:
+                    qt = QTime.fromString(parts[1][:5], "HH:mm")
+                    if qt.isValid(): te.setTime(qt)
+            row.addWidget(de, 2); row.addWidget(te, 1)
+            w.date_edit, w.time_edit = de, te
+            return self._compact_control(w, 32)
         if kind == "bool":
             w = QCheckBox("فعال")
             w.setChecked(bool(v) if v is not None else True)
@@ -132,11 +176,18 @@ class EditDialog(QDialog):
         for s in self.specs:
             key, label, kind = s[:3]
             w = self.controls[key]
-            if kind in ("fk", "choice"): x = w.currentData()
+            if kind in ("fk", "fk_search", "choice"): x = w.currentData()
             elif kind == "bool": x = int(w.isChecked())
             elif kind == "memo": x = w.toPlainText().strip() or None
             elif kind == "cover": x = w.path_edit.text().strip() or None
             elif kind in ("int","float"): x = w.value()
+            elif kind == "date":
+                x = None if w.date() == w.minimumDate() else w.date().toString("yyyy-MM-dd")
+                if len(s)>3 and s[3] and not x:
+                    QMessageBox.warning(self, "فیلد الزامی", "تاریخ را انتخاب کنید.")
+                    w.setFocus(); return None
+            elif kind == "datetime":
+                x = w.date_edit.date().toString("yyyy-MM-dd") + " " + w.time_edit.time().toString("HH:mm")
             else:
                 x = w.text().strip() or None
                 if len(s)>3 and s[3] and not x:
@@ -322,9 +373,27 @@ class BooksPage(CrudPage):
 
 class LoansPage(CrudPage):
     def __init__(self,db):
-        specs=[("BookID","کتاب","fk",True,"Books","BookID","Title"),("PersonID","امانت‌گیرنده","fk",True,"Persons","PersonID","FullName"),("LoanDate","تاریخ امانت","date",True),("DueDate","مهلت بازگشت","date"),("ReturnDate","تاریخ بازگشت","date"),("Notes","توضیحات","memo")]
-        super().__init__(db,"امانت کتاب","Loans","LoanID",specs,[("BookID","شناسه کتاب"),("PersonID","شناسه شخص"),("LoanDate","تاریخ امانت"),("DueDate","مهلت"),("ReturnDate","تاریخ بازگشت")])
-        b=QPushButton("ثبت بازگشت کتاب انتخاب‌شده"); b.clicked.connect(self.return_book); self.layout().insertWidget(2,b)
+        specs=[("BookID","کتاب","fk_search",True,"Books","BookID","Title"),("PersonID","امانت‌گیرنده","fk",True,"Persons","PersonID","FullName"),("LoanDate","تاریخ امانت","date",True),("DueDate","مهلت بازگشت","date"),("ReturnDate","تاریخ بازگشت","date"),("Notes","توضیحات","memo")]
+        super().__init__(db,"امانت کتاب","Loans","LoanID",specs,[("BookID","کتاب"),("PersonID","امانت‌گیرنده"),("LoanDate","تاریخ امانت"),("DueDate","مهلت بازگشت"),("ReturnDate","تاریخ بازگشت")])
+        self.show_returned=QCheckBox("نمایش امانت‌های برگشتی")
+        self.show_returned.toggled.connect(self.refresh)
+        self.layout().insertWidget(2,self.show_returned)
+        b=QPushButton("ثبت بازگشت کتاب انتخاب‌شده"); b.clicked.connect(self.return_book); self.layout().insertWidget(3,b)
+
+    def refresh(self):
+        if not hasattr(self,"grid"): return
+        with self.db.session() as c:
+            sql="""SELECT l.LoanID,b.Title AS BookTitle,p.FullName AS PersonName,l.LoanDate,l.DueDate,l.ReturnDate
+                   FROM Loans l JOIN Books b ON b.BookID=l.BookID JOIN Persons p ON p.PersonID=l.PersonID"""
+            if not self.show_returned.isChecked(): sql += " WHERE l.ReturnDate IS NULL"
+            rows=c.execute(sql+" ORDER BY l.LoanID DESC").fetchall()
+        term=self.search.text().strip().casefold()
+        if term: rows=[r for r in rows if any(term in val(r[k]).casefold() for k in ("BookTitle","PersonName","LoanDate","DueDate","ReturnDate"))]
+        self.grid.setRowCount(len(rows))
+        for i,r in enumerate(rows):
+            it=QTableWidgetItem(val(r["LoanID"])); it.setData(Qt.UserRole,r["LoanID"]); self.grid.setItem(i,0,it)
+            for j,k in enumerate(("BookTitle","PersonName","LoanDate","DueDate","ReturnDate"),1): self.grid.setItem(i,j,QTableWidgetItem(val(r[k])))
+        self.status.setText("تعداد امانت‌های نمایش‌داده‌شده: %d"%len(rows))
 
     def add(self):
         d=EditDialog(self.db,"ثبت امانت",self.specs,parent=self)
@@ -332,41 +401,42 @@ class LoansPage(CrudPage):
         v=d.values()
         if v is None:return
         try:
+            if not v["BookID"]: raise ValueError("ابتدا یک کتاب را جستجو و انتخاب کنید.")
             with self.db.session() as c:
                 active=c.execute("SELECT COUNT(*) FROM Loans WHERE BookID=? AND ReturnDate IS NULL",(v["BookID"],)).fetchone()[0]
                 if active: raise ValueError("این کتاب در حال حاضر امانت است.")
                 c.execute("INSERT INTO Loans(BookID,PersonID,LoanDate,DueDate,ReturnDate,Notes) VALUES(?,?,?,?,?,?)",tuple(v[k] for k in ["BookID","PersonID","LoanDate","DueDate","ReturnDate","Notes"]))
-                if not v["ReturnDate"]: c.execute("UPDATE Books SET Status='loaned' WHERE BookID=?",(v["BookID"],))
-            self.refresh()
+            self.after_change(); self.refresh()
         except Exception as e: QMessageBox.critical(self,"خطا در ثبت امانت",str(e))
 
     def after_change(self):
         with self.db.session() as c:
-            c.execute("""UPDATE Books SET Status=CASE
-                         WHEN EXISTS(SELECT 1 FROM Loans l WHERE l.BookID=Books.BookID AND l.ReturnDate IS NULL)
+            c.execute("""UPDATE Books SET Status=CASE WHEN EXISTS(
+                         SELECT 1 FROM Loans l WHERE l.BookID=Books.BookID AND l.ReturnDate IS NULL)
                          THEN 'loaned' ELSE 'available' END""")
 
     def return_book(self):
         lid=self.selected()
-        if lid is None: QMessageBox.information(self,"انتخاب امانت","ابتدا امانت را انتخاب کنید."); return
-        today=QInputDialog.getText(self,"ثبت بازگشت","تاریخ بازگشت (YYYY-MM-DD):",text=datetime.now().strftime("%Y-%m-%d"))
-        if not today[1]:return
-        try: datetime.strptime(today[0],"%Y-%m-%d")
-        except ValueError: QMessageBox.warning(self,"تاریخ نامعتبر","قالب تاریخ باید YYYY-MM-DD باشد."); return
+        if lid is None: QMessageBox.information(self,"انتخاب امانت","ابتدا یک امانت فعال را انتخاب کنید."); return
+        dlg=QDialog(self); dlg.setWindowTitle("ثبت تاریخ بازگشت"); dlg.setLayoutDirection(Qt.RightToLeft)
+        layout=QVBoxLayout(dlg); layout.addWidget(QLabel("تاریخ بازگشت را از تقویم انتخاب کنید:"))
+        date_edit=QDateEdit(); date_edit.setCalendarPopup(True); date_edit.setDisplayFormat("yyyy-MM-dd"); date_edit.setDate(QDate.currentDate()); layout.addWidget(date_edit)
+        buttons=QHBoxLayout(); ok=QPushButton("ثبت بازگشت"); cancel=QPushButton("انصراف")
+        ok.clicked.connect(dlg.accept); cancel.clicked.connect(dlg.reject); buttons.addWidget(ok); buttons.addWidget(cancel); layout.addLayout(buttons)
+        if dlg.exec_()!=QDialog.Accepted:return
         try:
             with self.db.session() as c:
                 row=c.execute("SELECT BookID,ReturnDate FROM Loans WHERE LoanID=?",(lid,)).fetchone()
-                if not row: return
-                if row["ReturnDate"]: raise ValueError("این امانت قبلاً برگشت داده شده است.")
-                c.execute("UPDATE Loans SET ReturnDate=? WHERE LoanID=?",(today[0],lid))
-                c.execute("UPDATE Books SET Status='available' WHERE BookID=?",(row["BookID"],))
-            self.refresh()
+                if not row:return
+                if row["ReturnDate"]:raise ValueError("این امانت قبلاً برگشت داده شده است.")
+                c.execute("UPDATE Loans SET ReturnDate=? WHERE LoanID=?",(date_edit.date().toString("yyyy-MM-dd"),lid))
+            self.after_change(); self.refresh()
         except Exception as e: QMessageBox.critical(self,"خطا",str(e))
 
 
 class RemindersPage(CrudPage):
     def __init__(self,db):
-        specs=[("Title","عنوان یادآوری","text",True),("ReminderDate","تاریخ و ساعت (YYYY-MM-DD HH:MM)","text"),("Notes","توضیحات","memo"),("IsDone","انجام شده","bool")]
+        specs=[("Title","عنوان یادآوری","text",True),("ReminderDate","تاریخ و ساعت یادآوری","datetime"),("Notes","توضیحات","memo"),("IsDone","انجام شده","bool")]
         super().__init__(db,"یادآوری‌ها","Reminders","ReminderID",specs,[("Title","عنوان"),("ReminderDate","زمان"),("Notes","توضیحات"),("IsDone","انجام شده")])
         self.timer=QTimer(self); self.timer.timeout.connect(self.check_due); self.timer.start(30000)
     def check_due(self):
@@ -510,7 +580,7 @@ def build_pages(db, db_path, current_user=None):
         ("امانت کتاب",LoansPage(db)),
         ("مدیریت مطالعه",StudyPage(db,current_user)),
         ("نقد و امتیاز کتاب‌ها",CrudPage(db,"نقد و امتیاز کتاب‌ها","Reviews","ReviewID",
-            [("BookID","کتاب","fk",True,"Books","BookID","Title"),
+            [("BookID","کتاب","fk_search",True,"Books","BookID","Title"),
              ("PersonID","شخص","fk",False,"Persons","PersonID","FullName"),
              ("Rating","امتیاز از ۱ تا ۵","choice",True,[("۱","1"),("۲","2"),("۳","3"),("۴","4"),("۵","5")]),
              ("ReviewText","متن نقد","memo")],
