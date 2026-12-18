@@ -608,8 +608,8 @@ class Dashboard(QWidget):
         self.loan_card.value_label.setText(
             to_persian_digits(
                 self.db.scalar(
-                    "SELECT COUNT(*) FROM Loans "
-                    "WHERE ReturnDate IS NULL OR TRIM(ReturnDate)='' "
+                    "SELECT COUNT(DISTINCT LoanID) FROM Loans "
+                    "WHERE COALESCE(TRIM(ReturnDate),'')='' "
                 )
             )
         )
