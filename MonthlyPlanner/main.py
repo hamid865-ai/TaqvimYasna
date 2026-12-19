@@ -2,7 +2,7 @@
 import sys, os, json, html, re
 from html.parser import HTMLParser
 from PyQt5.QtCore import Qt
-from PyQt5.QtGui import QFont, QColor, QTextCharFormat, QTextCursor, QTextDocument
+from PyQt5.QtGui import QFont, QColor, QTextCharFormat, QTextCursor, QTextDocument, QIcon
 from PyQt5.QtWidgets import (
     QApplication, QMainWindow, QWidget, QVBoxLayout, QHBoxLayout, QTabWidget,
     QTableWidget, QTableWidgetItem, QPushButton, QLabel, QLineEdit, QTextEdit,
@@ -287,7 +287,7 @@ class WordEditorPage(QWidget):
 
 class MainWindow(QMainWindow):
     def __init__(self):
-        super().__init__(); self.setWindowTitle("برنامه‌ریز ماهانه | Monthly Planner"); self.resize(1250,820); self.setMinimumSize(900,600)
+        super().__init__(); self.setWindowTitle("برنامه‌ریز ماهانه | Monthly Planner"); self.setWindowIcon(QIcon(os.path.join(APP_DIR,"assets","monthlyplanner_icon.png"))); self.resize(1250,820); self.setMinimumSize(900,600)
         self.pages=[]; self.tabs=QTabWidget(); self.tabs.setLayoutDirection(Qt.RightToLeft); self.setCentralWidget(self.tabs)
         saved=self.read_data()
         for month in MONTHS:
