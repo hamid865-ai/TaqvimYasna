@@ -14,7 +14,10 @@ from PyQt5.QtWidgets import (
 from PyQt5.QtPrintSupport import QPrinter
 
 APP_DIR = os.path.dirname(os.path.abspath(__file__))
-DATA_FILE = os.path.join(APP_DIR, "planner_data.json")
+USER_DATA_DIR = os.path.join(os.environ.get("APPDATA", os.path.expanduser("~")), "MonthlyPlanner")
+if not os.path.isdir(USER_DATA_DIR):
+    os.makedirs(USER_DATA_DIR)
+DATA_FILE = os.path.join(USER_DATA_DIR, "planner_data.json")
 MONTHS = ["فروردین", "اردیبهشت", "خرداد", "تیر", "مرداد", "شهریور",
           "مهر", "آبان", "آذر", "دی", "بهمن", "اسفند"]
 
