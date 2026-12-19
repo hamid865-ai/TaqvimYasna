@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1000" viewBox="0 0 1600 1000">
+<defs>
+ <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#dceaf0"/><stop offset="1" stop-color="#f8f2e7"/></linearGradient>
+ <linearGradient id="desk" x2="0" y2="1"><stop stop-color="#b58a62"/><stop offset="1" stop-color="#624b40"/></linearGradient>
+ <linearGradient id="book" x2="1" y2="1"><stop stop-color="#203d57"/><stop offset="1" stop-color="#132638"/></linearGradient>
+ <filter id="shadow"><feGaussianBlur stdDeviation="18"/></filter>
+</defs>
+<rect width="1600" height="1000" fill="url(#sky)"/>
+<circle cx="1270" cy="170" r="95" fill="#e9c77d" opacity=".7"/>
+<path d="M0 430 L220 240 390 390 610 170 850 420 1070 240 1300 430 1480 260 1600 380 V720 H0Z" fill="#9eb6bd" opacity=".48"/>
+<path d="M0 530 L260 350 470 510 690 310 920 540 1150 355 1370 520 1530 360 1600 430 V760 H0Z" fill="#698a86" opacity=".48"/>
+<path d="M0 610 Q300 520 580 610 T1120 600 T1600 570 V1000 H0Z" fill="#e5e6d9"/>
+<ellipse cx="820" cy="820" rx="680" ry="90" fill="#243746" opacity=".18" filter="url(#shadow)"/>
+<path d="M0 735 Q400 680 800 740 T1600 710 V1000 H0Z" fill="url(#desk)"/>
+<!-- open planner -->
+<g transform="translate(440 450) rotate(-5 360 210)">
+ <rect x="15" y="25" width="730" height="420" rx="20" fill="#342b29" opacity=".28"/>
+ <rect x="0" y="0" width="355" height="400" rx="14" fill="#fffdf5" stroke="#c6a66b" stroke-width="8"/>
+ <rect x="355" y="0" width="355" height="400" rx="14" fill="#fffdf5" stroke="#c6a66b" stroke-width="8"/>
+ <path d="M355 10 V390" stroke="#c5b99f" stroke-width="5"/>
+ <g stroke="#c8d2d3" stroke-width="3"><path d="M45 95 H315 M45 145 H315 M45 195 H315 M45 245 H315 M45 295 H315 M395 95 H665 M395 145 H665 M395 195 H665 M395 245 H665 M395 295 H665"/></g>
+ <text x="180" y="62" text-anchor="middle" font-family="serif" font-size="29" fill="#27465b">MONTHLY PLAN</text>
+ <text x="535" y="62" text-anchor="middle" font-family="serif" font-size="29" fill="#27465b">MY NOTES</text>
+ <g fill="#c69b50"><circle cx="85" cy="120" r="8"/><circle cx="85" cy="220" r="8"/><circle cx="435" cy="170" r="8"/></g>
+ <g stroke="#50716c" stroke-width="5" fill="none"><path d="M110 120 l15 15 28 -32 M110 220 l15 15 28 -32"/></g>
+ <path d="M490 340 q50 -55 100 0 q-50 30 -100 0" fill="#d9e6df"/>
+</g>
+<!-- stacked books -->
+<g transform="translate(180 650) rotate(-8)">
+ <rect x="0" y="0" width="250" height="55" rx="8" fill="#8b4e43"/><rect x="12" y="8" width="226" height="39" fill="#f1dfbf"/>
+ <rect x="18" y="-62" width="245" height="58" rx="8" fill="url(#book)"/><rect x="30" y="-53" width="220" height="40" fill="#e7d6b7"/>
+ <rect x="38" y="-128" width="230" height="60" rx="8" fill="#647d69"/><rect x="50" y="-119" width="205" height="42" fill="#f2e8d5"/>
+</g>
+<!-- coffee cup -->
+<g transform="translate(1190 650) rotate(7)">
+ <ellipse cx="110" cy="130" rx="95" ry="25" fill="#45362f" opacity=".2"/>
+ <rect x="35" y="20" width="145" height="115" rx="22" fill="#f7f1e4" stroke="#c6a66b" stroke-width="8"/>
+ <path d="M180 48 q90 -10 70 55 q-10 35 -70 25" fill="none" stroke="#f7f1e4" stroke-width="20"/>
+ <ellipse cx="108" cy="24" rx="72" ry="18" fill="#5c3c2d"/>
+ <path d="M75 -10 q-20 -35 10 -60 M115 -10 q-20 -35 10 -60" fill="none" stroke="#fff" stroke-width="6" opacity=".6"/>
+</g>
+<!-- plant -->
+<g transform="translate(1370 300)" stroke="#527b63" stroke-width="10" fill="none">
+ <path d="M45 230 Q30 100 10 0 M45 230 Q110 120 140 30 M45 230 Q-40 140 -70 70"/>
+ <path d="M8 40 q-75 -80 -105 -15 q35 65 105 15 M85 145 q75 -95 115 -30 q-35 70 -115 30 M-8 145 q-80 -70 -110 -5 q35 65 110 5" fill="#759b79" stroke="none"/>
+ <path d="M-5 225 H95 L80 330 H10Z" fill="#bd8c68" stroke="#956b50"/>
+</g>
+<g fill="#fff" opacity=".35"><circle cx="250" cy="150" r="5"/><circle cx="330" cy="210" r="4"/><circle cx="1080" cy="130" r="6"/><circle cx="980" cy="250" r="4"/></g>
+</svg>
