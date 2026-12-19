@@ -69,8 +69,11 @@ class JalaliCalendarDialog(QDialog):
         self.selected = selected_date if selected_date.isValid() else QDate.currentDate()
         self.view_year, self.view_month, _ = gregorian_to_jalali(
             self.selected.year(), self.selected.month(), self.selected.day())
-        self.setMinimumWidth(310)
+        self.setMinimumWidth(390)
+        self.setFixedWidth(390)
         root = QVBoxLayout(self)
+        root.setContentsMargins(10, 10, 10, 10)
+        root.setSpacing(8)
         nav = HBox()
         self.prev_button = QToolButton(); self.prev_button.setText("ماه قبل")
         self.next_button = QToolButton(); self.next_button.setText("ماه بعد")
@@ -83,7 +86,9 @@ class JalaliCalendarDialog(QDialog):
         self.grid_host = QWidget(self)
         self.grid_host.setLayoutDirection(Qt.LeftToRight)
         self.grid = QGridLayout(self.grid_host)
-        self.grid.setSpacing(3)
+        self.grid.setContentsMargins(4, 4, 4, 4)
+        self.grid.setHorizontalSpacing(5)
+        self.grid.setVerticalSpacing(5)
         root.addWidget(self.grid_host)
         self.today_button = QPushButton("رفتن به امروز")
         root.addWidget(self.today_button)
@@ -115,7 +120,9 @@ class JalaliCalendarDialog(QDialog):
         for weekday_index, day_name in enumerate(_WEEKDAYS):
             col = 6 - weekday_index
             label = QLabel(day_name); label.setAlignment(Qt.AlignCenter)
-            label.setMinimumHeight(28); label.setStyleSheet("font-family: Tahoma; font-size: 10pt; font-weight: bold;"); self.grid.addWidget(label, 0, col)
+            label.setMinimumSize(48, 32)
+            label.setStyleSheet("font-family: Tahoma; font-size: 10pt; font-weight: bold;")
+            self.grid.addWidget(label, 0, col)
         first = jalali_to_gregorian(self.view_year, self.view_month, 1)
         # Qt: Monday=1..Sunday=7; Persian week starts Saturday.
         offset = (first.dayOfWeek() + 1) % 7
@@ -134,14 +141,17 @@ class JalaliCalendarDialog(QDialog):
             date = jalali_to_gregorian(self.view_year, self.view_month, day)
             if not date.isValid():
                 continue
-            button = QPushButton(fa(day)); button.setFixedSize(40, 36)
+            button = QPushButton(fa(day))
+            button.setFixedSize(48, 42)
+            button.setMinimumSize(48, 42)
+            button.setMaximumSize(48, 42)
             if date == QDate.currentDate():
                 button.setStyleSheet("background:#D6B56D;color:#14283C;border:2px solid #14283C;font-weight:bold;border-radius:6px;")
             elif date == self.selected:
                 button.setStyleSheet("background:#203B54;color:#F7F5EF;border:2px solid #D6B56D;border-radius:6px;")
             else:
                 button.setStyleSheet("border:1px solid #aeb8c2;border-radius:6px;")
-            button.setStyleSheet(button.styleSheet() + "font-family: Tahoma; font-size: 11pt; font-weight: bold;")
+            button.setStyleSheet(button.styleSheet() + "font-family: Tahoma; font-size: 12pt; font-weight: bold;")
             button.clicked.connect(lambda checked=False, d=date: self.choose(d))
             self.grid.addWidget(button, row, col)
 
