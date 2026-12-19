@@ -48,7 +48,7 @@ def jalali_to_gregorian(jy, jm, jd):
     while gm <= 12 and gd > month_days[gm-1]:
         gd -= month_days[gm-1]
         gm += 1
-    return QDate(gy, gm, gd).addDays(1)
+    return QDate(gy, gm, gd)
 
 
 _DIGITS = str.maketrans("0123456789", "۰۱۲۳۴۵۶۷۸۹")
@@ -129,6 +129,8 @@ class JalaliCalendarDialog(QDialog):
             col = 6 - weekday_index
             row = (offset + day - 1) // 7 + 1
             date = jalali_to_gregorian(self.view_year, self.view_month, day)
+            if not date.isValid():
+                continue
             button = QPushButton(fa(day)); button.setFixedSize(40, 36)
             if date == QDate.currentDate():
                 button.setStyleSheet("background:#D6B56D;color:#14283C;border:2px solid #14283C;font-weight:bold;border-radius:6px;")
@@ -141,7 +143,10 @@ class JalaliCalendarDialog(QDialog):
             self.grid.addWidget(button, row, col)
 
     def choose(self, date):
-        self.selected = date
+        # Never close the picker with an invalid Qt date.
+        if not isinstance(date, QDate) or not date.isValid():
+            return
+        self.selected = QDate(date)
         self.accept()
 
 
@@ -190,9 +195,16 @@ class JalaliDateEdit(QWidget):
             y,m,d = gregorian_to_jalali(self._date.year(),self._date.month(),self._date.day())
             self.line_edit.setText("%s/%s/%s" % (fa(y),fa("%02d"%m),fa("%02d"%d)))
     def open_calendar(self):
-        initial = self._date
-        if self._special and self._date == self._minimum:
-            initial = QDate.currentDate()
-        dialog = JalaliCalendarDialog(initial, self)
-        if dialog.exec_() == QDialog.Accepted:
-            self.setDate(dialog.selected)
+        try:
+            initial = self._date if self._date.isValid() else QDate.currentDate()
+            if self._special and self._date == self._minimum:
+                initial = QDate.currentDate()
+            dialog = JalaliCalendarDialog(initial, self)
+            if dialog.exec_() == QDialog.Accepted:
+                chosen = dialog.selected
+                if isinstance(chosen, QDate) and chosen.isValid():
+                    self.setDate(QDate(chosen))
+        except Exception as exc:
+            # Keep a date-picker error from terminating the whole application.
+            from PyQt5.QtWidgets import QMessageBox
+            QMessageBox.critical(self, "خطا در انتخاب تاریخ", str(exc))
