@@ -4,12 +4,12 @@ import os
 import json
 import html
 from PyQt5.QtCore import Qt
-from PyQt5.QtGui import QFont, QFontDialog, QColor
+from PyQt5.QtGui import QFont, QColor
 from PyQt5.QtWidgets import (
     QApplication, QMainWindow, QWidget, QVBoxLayout, QHBoxLayout, QTabWidget,
     QTableWidget, QTableWidgetItem, QPushButton, QLabel, QLineEdit, QTextEdit,
     QComboBox, QFileDialog, QMessageBox, QColorDialog, QInputDialog, QSplitter,
-    QAbstractItemView
+    QAbstractItemView, QFontDialog
 )
 from PyQt5.QtPrintSupport import QPrinter
 
