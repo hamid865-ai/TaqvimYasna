@@ -1,15 +1,16 @@
 # -*- coding: utf-8 -*-
-import sys, os, json, html, re
-from html.parser import HTMLParser
-from PyQt5.QtCore import Qt
-from PyQt5.QtGui import QFont, QColor, QTextCharFormat, QTextCursor, QTextDocument, QIcon
+import sys, os, json, html
+from PyQt5.QtCore import Qt, QUrl
+from PyQt5.QtGui import QFont, QColor, QIcon, QPainter, QPen, QBrush
 from PyQt5.QtWidgets import (
     QApplication, QMainWindow, QWidget, QVBoxLayout, QHBoxLayout, QTabWidget,
     QTableWidget, QTableWidgetItem, QPushButton, QLabel, QLineEdit, QTextEdit,
     QComboBox, QFileDialog, QMessageBox, QColorDialog, QInputDialog, QAbstractItemView,
-    QFontDialog, QToolBar, QAction, QFontComboBox, QSpinBox, QSplitter
+    QFontDialog, QToolBar, QDialog, QGridLayout, QFrame, QScrollArea,
+    QSlider, QStyle, QStyleOptionSlider
 )
 from PyQt5.QtPrintSupport import QPrinter
+from PyQt5.QtMultimedia import QMediaPlayer, QMediaContent
 
 APP_DIR = os.path.dirname(os.path.abspath(__file__))
 USER_DATA_DIR = os.path.join(os.environ.get("APPDATA", os.path.expanduser("~")), "MonthlyPlanner")
@@ -42,6 +43,151 @@ THEMES = {
 QUOTES = ["موفقیت، حاصل قدم‌های کوچک و پیوسته است.", "آنچه امروز می‌کاری، فردا برداشت می‌کنی.",
           "دانایی، چراغ راه زندگی است.", "برای رسیدن، باید از نخستین گام آغاز کرد.",
           "نظم، پلی است میان هدف و دستاورد."]
+TEMPLATE_STYLES = [
+    ("کلاسیک طلایی", "#14283c", "#d6b56d", "#fbf7ed", "classic"),
+    ("باغ بهاری", "#315b43", "#b8cf91", "#f7faef", "floral"),
+    ("آسمان آبی", "#244c70", "#8fc7e8", "#f2f9ff", "sky"),
+    ("رز صورتی", "#75465e", "#e7a5bc", "#fff5f8", "floral"),
+    ("شب کهکشانی", "#211b45", "#a99aff", "#f7f4ff", "stars"),
+    ("هاگوارتز", "#30223b", "#c9a45c", "#faf1df", "classic"),
+    ("جنگل", "#234b39", "#9abf78", "#f4f8ed", "leaves"),
+    ("مینیمال", "#444444", "#aaaaaa", "#ffffff", "minimal"),
+    ("مرمر", "#35485a", "#b8c5d0", "#f6f8fa", "marble"),
+    ("زرشکی", "#5a263b", "#d28b68", "#fff7f2", "classic"),
+    ("اقیانوس", "#155e68", "#78c8ca", "#effafa", "waves"),
+    ("پاییزی", "#754324", "#d9a441", "#fff6e6", "leaves"),
+    ("زمستانی", "#344c68", "#a9d5e8", "#f3faff", "snow"),
+    ("هندسی", "#283747", "#e0a84e", "#f7f5ef", "geometric"),
+    ("دفتر مشق", "#31506b", "#d3b36c", "#fffdf5", "lines"),
+    ("کاغذ کهنه", "#604b32", "#b8955b", "#f4e8cc", "paper"),
+    ("فیروزه‌ای", "#155e63", "#e3c36b", "#f0fbfa", "waves"),
+    ("شب یلدا", "#4b2035", "#c9a45c", "#fff5eb", "pomegranate"),
+    ("آرامش سبز", "#49604b", "#d4c88a", "#f8f8ed", "leaves"),
+    ("مدرن", "#202b38", "#ef9f68", "#f5f7fa", "geometric"),
+]
+
+class TemplateGallery(QDialog):
+    def __init__(self, selected, parent=None):
+        super().__init__(parent)
+        self.setWindowTitle("گالری قالب‌های خروجی پلنر")
+        self.resize(900, 650)
+        self.selected = selected
+        root = QVBoxLayout(self)
+        intro = QLabel("قالب دلخواه را انتخاب کن؛ روی هر طرح کلیک کن تا پیش‌نمایش بزرگ آن را ببینی.")
+        intro.setAlignment(Qt.AlignCenter)
+        root.addWidget(intro)
+        scroll = QScrollArea(); scroll.setWidgetResizable(True)
+        holder = QWidget(); grid = QGridLayout(holder); grid.setSpacing(12)
+        for i, item in enumerate(TEMPLATE_STYLES):
+            name = item[0]
+            card = QFrame(); card.setFrameShape(QFrame.StyledPanel)
+            lay = QVBoxLayout(card)
+            preview = TemplatePreview(item); lay.addWidget(preview)
+            label = QLabel(name); label.setAlignment(Qt.AlignCenter); lay.addWidget(label)
+            btn = QPushButton("پیش‌نمایش و انتخاب")
+            btn.clicked.connect(lambda checked=False, n=name: self.choose(n))
+            lay.addWidget(btn)
+            grid.addWidget(card, i // 4, i % 4)
+        scroll.setWidget(holder); root.addWidget(scroll)
+        self.setStyleSheet("QDialog{background:#edf1f5;} QFrame{background:white;border:1px solid #cbd5e1;border-radius:9px;} QPushButton{background:#203b54;color:white;padding:7px;border-radius:5px;}")
+
+    def choose(self, name):
+        style = next(x for x in TEMPLATE_STYLES if x[0] == name)
+        preview = TemplatePreview(style, large=True, parent=self)
+        preview.setWindowTitle("پیش‌نمایش قالب: " + name)
+        preview.resize(560, 420)
+        preview.show()
+        answer = QMessageBox.question(self, "انتخاب قالب", "قالب «%s» برای خروجی انتخاب شود؟" % name,
+                                      QMessageBox.Yes | QMessageBox.No, QMessageBox.Yes)
+        if answer == QMessageBox.Yes:
+            self.selected = name
+            self.accept()
+
+class TemplatePreview(QWidget):
+    def __init__(self, style, large=False, parent=None):
+        super().__init__(parent); self.style_data = style; self.large = large
+        self.setMinimumSize(250 if large else 170, 270 if large else 150)
+        self.setMaximumHeight(300 if large else 180)
+    def paintEvent(self, event):
+        p = QPainter(self); p.setRenderHint(QPainter.Antialiasing)
+        r = self.rect().adjusted(7,7,-7,-7)
+        name, dark, accent, paper, motif = self.style_data
+        p.fillRect(self.rect(), QColor("#e8edf2"))
+        p.setBrush(QColor(paper)); p.setPen(QPen(QColor(accent), 5 if self.large else 3))
+        p.drawRoundedRect(r, 7, 7)
+        inner = r.adjusted(9,9,-9,-9)
+        p.setPen(QPen(QColor(accent), 2)); p.drawRect(inner)
+        header = inner.adjusted(5,5,-5,int(-inner.height()*0.70))
+        p.fillRect(header, QColor(dark))
+        p.setPen(QColor("#ffffff")); p.setFont(QFont("Tahoma", 9 if not self.large else 13, QFont.Bold))
+        p.drawText(header, Qt.AlignCenter, "برنامه‌ریز ماهانه")
+        p.setPen(QPen(QColor(accent), 2))
+        if motif == "stars":
+            for x,y in [(22,25),(65,42),(130,24),(185,55),(45,110),(160,120)]:
+                p.drawLine(x,y-4,x,y+4); p.drawLine(x-4,y,x+4,y)
+        elif motif in ("floral","leaves"):
+            for x,y in [(22,25),(r.width()-25,35),(30,r.height()-30),(r.width()-35,r.height()-25)]:
+                p.drawEllipse(x,y,10,6); p.drawEllipse(x+5,y-5,10,6)
+        elif motif == "waves":
+            for j in range(3):
+                p.drawArc(inner.left()+j*3,inner.bottom()-30+j*6,inner.width()-j*6,30,0,180*16)
+        elif motif == "geometric":
+            p.drawPolygon(*[]) if False else None
+            p.drawRect(inner.left()+8,inner.bottom()-28,22,18)
+            p.drawEllipse(inner.right()-34,inner.bottom()-30,20,20)
+        elif motif == "snow":
+            for x,y in [(25,80),(inner.right()-25,90),(inner.center().x(),inner.bottom()-18)]:
+                p.drawLine(x-5,y,x+5,y); p.drawLine(x,y-5,x,y+5)
+        elif motif == "lines":
+            for y in range(header.bottom()+15,inner.bottom()-8,15):
+                p.drawLine(inner.left()+8,y,inner.right()-8,y)
+        else:
+            p.drawRoundedRect(inner.adjusted(12,header.height()+12,-12,-12),5,5)
+        table = inner.adjusted(12, int(inner.height()*0.40), -12, -12)
+        p.setPen(QPen(QColor(accent), 1)); p.drawRect(table)
+        for j in range(1,4):
+            x=table.left()+table.width()*j//4; p.drawLine(x,table.top(),x,table.bottom())
+        for j in range(1,4):
+            y=table.top()+table.height()*j//4; p.drawLine(table.left(),y,table.right(),y)
+        p.end()
+
+class MusicPlayer(QWidget):
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.player = QMediaPlayer(self)
+        root = QHBoxLayout(self); root.setContentsMargins(8,4,8,4)
+        self.open_btn = QPushButton("انتخاب موسیقی")
+        self.play_btn = QPushButton("▶ پخش")
+        self.stop_btn = QPushButton("■ توقف")
+        self.name = QLabel("فایلی انتخاب نشده")
+        self.name.setMinimumWidth(140)
+        self.position = QSlider(Qt.Horizontal); self.position.setRange(0,0)
+        self.volume = QSlider(Qt.Horizontal); self.volume.setRange(0,100); self.volume.setValue(70); self.volume.setMaximumWidth(100)
+        root.addWidget(QLabel("♫ پخش‌کننده")); root.addWidget(self.open_btn); root.addWidget(self.play_btn)
+        root.addWidget(self.stop_btn); root.addWidget(self.name,1); root.addWidget(self.position,2)
+        root.addWidget(QLabel("صدا")); root.addWidget(self.volume)
+        self.open_btn.clicked.connect(self.open_file)
+        self.play_btn.clicked.connect(self.toggle_play)
+        self.stop_btn.clicked.connect(self.player.stop)
+        self.volume.valueChanged.connect(self.player.setVolume)
+        self.position.sliderMoved.connect(self.player.setPosition)
+        self.player.durationChanged.connect(lambda d: self.position.setRange(0,d))
+        self.player.positionChanged.connect(self.update_position)
+        self.player.stateChanged.connect(self.update_button)
+        self.setStyleSheet("MusicPlayer{background:#14283c;border:1px solid #d6b56d;border-radius:7px;} QLabel{color:#f7f5ef;} QPushButton{background:#d6b56d;color:#14283c;border:0;border-radius:5px;padding:6px 10px;}")
+    def open_file(self):
+        path,_=QFileDialog.getOpenFileName(self,"انتخاب فایل موسیقی","","Music (*.mp3 *.wav *.wma *.m4a *.aac *.ogg)")
+        if path:
+            self.player.setMedia(QMediaContent(QUrl.fromLocalFile(path)))
+            self.name.setText(os.path.basename(path)); self.player.play()
+    def toggle_play(self):
+        if self.player.state()==QMediaPlayer.PlayingState:self.player.pause()
+        else:self.player.play()
+    def update_position(self,value):
+        if not self.position.isSliderDown():self.position.setValue(value)
+    def update_button(self,state):
+        self.play_btn.setText("Ⅱ مکث" if state==QMediaPlayer.PlayingState else "▶ پخش")
+
 def default_month():
     return {"mode":"weekly","title":"","quote":"","theme":"سرمه‌ای و طلایی","headers":[],"rows":[]}
 
@@ -131,211 +277,34 @@ class MonthPage(QWidget):
             item=self.table.verticalHeaderItem(r); row_headers.append(item.text() if item else str(r+1))
         return {"mode":self.mode_combo.currentData(),"title":self.title_edit.text(),"quote":self.quote_edit.text(),
                 "theme":self.theme_combo.currentText(),"headers":headers,"rows":rows,"row_headers":row_headers}
-    def export_html(self):
-        d=self.get_data(); dark,accent,paper,panel,txt=THEMES.get(d["theme"],THEMES["سرمه‌ای و طلایی"])
+    def export_html(self, template_name="کلاسیک طلایی"):
+        d=self.get_data()
+        style=next((x for x in TEMPLATE_STYLES if x[0]==template_name),TEMPLATE_STYLES[0])
+        name,dark,accent,paper,motif=style
         title=html.escape(d["title"] or self.month); quote=html.escape(d["quote"])
-        headers="".join("<th>%s</th>"%html.escape(x) for x in d["headers"])
-        body="".join("<tr>"+"".join("<td>%s</td>"%html.escape(x) for x in row)+"</tr>" for row in d["rows"])
-        return """<!doctype html><html><head><meta charset="utf-8"><style>@page{size:A4 landscape;margin:14mm}body{direction:rtl;font-family:Tahoma;color:#222;background:%s}.frame{border:6px double %s;padding:16px;min-height:170mm;background:%s}h1{text-align:center;color:%s;font-size:22pt;border-bottom:2px solid %s;padding-bottom:12px}.quote{text-align:center;color:%s;margin:10px 0 18px}table{border-collapse:collapse;width:100%%;direction:rtl}th{background:%s;color:%s;padding:9px;border:1px solid %s}td{border:1px solid %s;padding:9px;height:25px;text-align:center}tr:nth-child(even){background:#f0f0f0}.foot{text-align:center;margin-top:18px;color:%s;font-size:9pt;border-top:1px solid %s;padding-top:10px}</style></head><body><div class="frame"><h1>✦ %s ✦</h1><div class="quote">%s</div><table><thead><tr>%s</tr></thead><tbody>%s</tbody></table><div class="foot">برنامه‌ریز ماهانه</div></div></body></html>"""%(paper,accent,paper,dark,accent,dark,panel,txt,accent,accent,dark,accent,title,quote,headers,body)
+        headers="".join("<th dir='rtl'>%s</th>"%html.escape(x) for x in d["headers"])
+        body="".join("<tr>"+"".join("<td dir='rtl'>%s</td>"%html.escape(x) for x in row)+"</tr>" for row in d["rows"])
+        ornament = {
+            "stars":"✦　✧　✦","floral":"❀　✿　❀","leaves":"❧　❦　❧","waves":"～～～～～～～～",
+            "snow":"❄　❅　❄","pomegranate":"◆　❖　◆","geometric":"◇　◆　◇","lines":"━━━━━━━━━━━━",
+            "paper":"❧　✦　❧","marble":"◇　◇　◇","minimal":"","classic":"✦　✧　✦"
+        }.get(motif,"✦　✧　✦")
+        return """<!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8"><style>
+        @page{size:A4 landscape;margin:10mm}
+        html,body{direction:rtl;font-family:Tahoma;color:#222;background:%s;margin:0;padding:0}
+        .frame{direction:rtl;border:9px double %s;padding:15px;min-height:175mm;background:%s;position:relative}
+        .inner{border:1px solid %s;padding:14px;min-height:160mm}
+        .ornament{text-align:center;color:%s;font-size:17pt;letter-spacing:5px;margin:2px 0 8px}
+        h1{text-align:center;color:%s;font-size:21pt;border-bottom:3px double %s;padding:8px 0 13px;margin:0}
+        .quote{text-align:center;color:%s;margin:12px 0 18px;font-size:10pt}
+        table{border-collapse:collapse;width:100%%;direction:rtl;unicode-bidi:embed;table-layout:fixed;margin:0 auto}
+        thead{display:table-header-group}
+        th{background:%s;color:#fff;padding:9px;border:1px solid %s;text-align:center;direction:rtl}
+        td{border:1px solid %s;padding:9px;height:25px;text-align:center;direction:rtl;unicode-bidi:plaintext}
+        tr:nth-child(even){background:rgba(220,220,220,.25)}
+        .foot{text-align:center;margin-top:15px;color:%s;font-size:9pt;border-top:1px solid %s;padding-top:9px}
+        </style></head><body><div class="frame"><div class="inner"><div class="ornament">%s</div>
+        <h1>%s</h1><div class="quote">%s</div>
+        <table dir="rtl"><thead><tr>%s</tr></thead><tbody>%s</tbody></table>
+        <div class="foot">برنامه‌ریز ماهانه　|　%s</div></div></div></body></html>"""%(paper,accent,paper,accent,accent,dark,accent,dark,panel if False else dark,accent,accent,dark,ornament,title,quote,headers,body,html.escape(name))
 
-class HtmlToDocx(HTMLParser):
-    def __init__(self,doc):
-        HTMLParser.__init__(self); self.doc=doc; self.p=None; self.bold=False; self.italic=False; self.underline=False; self.list_mode=None
-    def handle_starttag(self,tag,attrs):
-        if tag in ("p","h1","h2","h3","li"):
-            self.p=self.doc.add_paragraph()
-            if tag.startswith("h"): self.p.style="Heading "+tag[1]
-            if tag=="li": self.p.style="List Bullet" if self.list_mode!="ol" else "List Number"
-        elif tag=="br" and self.p:self.p.add_run().add_break()
-        elif tag=="b" or tag=="strong": self.bold=True
-        elif tag=="i" or tag=="em": self.italic=True
-        elif tag=="u": self.underline=True
-        elif tag=="ul": self.list_mode="ul"
-        elif tag=="ol": self.list_mode="ol"
-    def handle_endtag(self,tag):
-        if tag in ("p","h1","h2","h3","li"): self.p=None
-        elif tag in ("b","strong"): self.bold=False
-        elif tag in ("i","em"): self.italic=False
-        elif tag=="u": self.underline=False
-        elif tag in ("ul","ol"): self.list_mode=None
-    def handle_data(self,data):
-        if not data.strip() and self.p is None:return
-        if self.p is None:self.p=self.doc.add_paragraph()
-        run=self.p.add_run(data); run.bold=self.bold; run.italic=self.italic; run.underline=self.underline
-
-def docx_to_html(path):
-    from docx import Document
-    d=Document(path); out=[]
-    for p in d.paragraphs:
-        tag="h1" if p.style and p.style.name.startswith("Heading 1") else "p"
-        bits=[]
-        for r in p.runs:
-            s=html.escape(r.text).replace("\n","<br>")
-            if r.bold:s="<b>"+s+"</b>"
-            if r.italic:s="<i>"+s+"</i>"
-            if r.underline:s="<u>"+s+"</u>"
-            bits.append(s)
-        out.append("<%s>%s</%s>"%(tag,"".join(bits),tag))
-    for table in d.tables:
-        out.append("<table border='1' cellspacing='0' cellpadding='5'>")
-        for row in table.rows:
-            out.append("<tr>"+"".join("<td>"+html.escape(cell.text)+"</td>" for cell in row.cells)+"</tr>")
-        out.append("</table>")
-    return "<html><body dir='rtl'>%s</body></html>"%"".join(out)
-
-def html_to_docx(source,path):
-    from docx import Document
-    from docx.shared import Cm, Pt
-    d=Document(); sec=d.sections[0]; sec.top_margin=Cm(2); sec.bottom_margin=Cm(2); sec.left_margin=Cm(2); sec.right_margin=Cm(2)
-    parser=HtmlToDocx(d); parser.feed(source)
-    for p in d.paragraphs:
-        p.alignment=2
-        for r in p.runs:r.font.name="Tahoma"; r.font.size=Pt(11)
-    d.save(path)
-
-class DocumentTab(QWidget):
-    def __init__(self,title="سند جدید",path=None,parent=None):
-        super().__init__(parent); self.path=path; self.title=title
-        layout=QVBoxLayout(self); self.editor=QTextEdit(); self.editor.setAcceptRichText(True); self.editor.setLayoutDirection(Qt.RightToLeft)
-        self.editor.setPlaceholderText("متن سند خود را اینجا بنویسید یا یک فایل Word باز کنید...")
-        layout.addWidget(self.editor)
-
-class WordEditorPage(QWidget):
-    def __init__(self,parent=None):
-        super().__init__(parent); self.docs=QTabWidget(); self.docs.setTabsClosable(True); self.docs.tabCloseRequested.connect(self.close_doc)
-        self._build(); self.new_document()
-    def _build(self):
-        root=QVBoxLayout(self)
-        actions=QHBoxLayout()
-        for label,fn in [("سند جدید",self.new_document),("بازکردن Word",self.open_word),("بازکردن متن",self.open_text),("ذخیره Word",self.save_word),("خروجی PDF",self.export_pdf)]:
-            b=QPushButton(label); b.clicked.connect(fn); actions.addWidget(b)
-        root.addLayout(actions)
-        fmt=QHBoxLayout()
-        self.fonts=QFontComboBox(); self.fonts.currentFontChanged.connect(self.set_font); fmt.addWidget(self.fonts)
-        self.size=QSpinBox(); self.size.setRange(6,72); self.size.setValue(12); self.size.valueChanged.connect(self.set_size); fmt.addWidget(self.size)
-        for label,fn in [("B",self.toggle_bold),("I",self.toggle_italic),("U",self.toggle_underline),("راست‌چین",lambda:self.align(Qt.AlignRight)),("وسط‌چین",lambda:self.align(Qt.AlignHCenter)),("چپ‌چین",lambda:self.align(Qt.AlignLeft)),("رنگ متن",self.text_color)]:
-            b=QPushButton(label); b.clicked.connect(fn); fmt.addWidget(b)
-        root.addLayout(fmt); root.addWidget(self.docs,1)
-        note=QLabel("ویرایش متن، قلم، اندازه، ضخیم/مورب/زیرخط، رنگ و چینش؛ ذخیره در قالب DOCX و خروجی PDF.")
-        note.setStyleSheet("color:#64748b;padding:4px"); root.addWidget(note)
-    def current(self): return self.docs.currentWidget()
-    def new_document(self):
-        doc=DocumentTab(); i=self.docs.addTab(doc,doc.title); self.docs.setCurrentIndex(i)
-    def close_doc(self,index):
-        if self.docs.count()>1:self.docs.removeTab(index)
-        else:
-            w=self.docs.widget(index); w.editor.clear(); w.path=None; w.title="سند جدید"; self.docs.setTabText(index,w.title)
-    def open_word(self):
-        path,_=QFileDialog.getOpenFileName(self,"بازکردن فایل Word","","Word (*.docx)")
-        if not path:return
-        try:
-            doc=DocumentTab(os.path.basename(path),path); doc.editor.setHtml(docx_to_html(path))
-            i=self.docs.addTab(doc,doc.title); self.docs.setCurrentIndex(i)
-        except Exception as e: QMessageBox.critical(self,"خطا در بازکردن Word",str(e))
-    def open_text(self):
-        path,_=QFileDialog.getOpenFileName(self,"بازکردن فایل متنی","","Text/HTML (*.txt *.html *.htm)")
-        if not path:return
-        try:
-            doc=DocumentTab(os.path.basename(path),path)
-            with open(path,"r",encoding="utf-8-sig") as f: content=f.read()
-            if path.lower().endswith((".html",".htm")):doc.editor.setHtml(content)
-            else:doc.editor.setPlainText(content)
-            i=self.docs.addTab(doc,doc.title); self.docs.setCurrentIndex(i)
-        except Exception as e: QMessageBox.critical(self,"خطا",str(e))
-    def save_word(self):
-        w=self.current()
-        if not w:return
-        path=w.path
-        if not path or not path.lower().endswith(".docx"):
-            path,_=QFileDialog.getSaveFileName(self,"ذخیره فایل Word","سند جدید.docx","Word (*.docx)")
-        if not path:return
-        if not path.lower().endswith(".docx"):path+=".docx"
-        try:
-            html_to_docx(w.editor.toHtml(),path); w.path=path; w.title=os.path.basename(path); self.docs.setTabText(self.docs.currentIndex(),w.title)
-            QMessageBox.information(self,"ذخیره شد","فایل Word ذخیره شد.")
-        except Exception as e: QMessageBox.critical(self,"خطا در ذخیره Word",str(e))
-    def export_pdf(self):
-        w=self.current()
-        if not w:return
-        path,_=QFileDialog.getSaveFileName(self,"خروجی PDF","سند.pdf","PDF (*.pdf)")
-        if not path:return
-        if not path.lower().endswith(".pdf"):path+=".pdf"
-        try:pdf_from_html(w.editor.toHtml(),path,QPrinter.Portrait); QMessageBox.information(self,"انجام شد","فایل PDF ساخته شد.")
-        except Exception as e:QMessageBox.critical(self,"خطا در PDF",str(e))
-    def merge_format(self,fmt):
-        w=self.current()
-        if not w:return
-        cursor=w.editor.textCursor()
-        if not cursor.hasSelection():cursor.select(QTextCursor.WordUnderCursor)
-        cursor.mergeCharFormat(fmt); w.editor.mergeCurrentCharFormat(fmt)
-    def toggle_bold(self):
-        f=QTextCharFormat(); f.setFontWeight(QFont.Normal if self.current().editor.fontWeight()==QFont.Bold else QFont.Bold); self.merge_format(f)
-    def toggle_italic(self):
-        f=QTextCharFormat(); f.setFontItalic(not self.current().editor.fontItalic()); self.merge_format(f)
-    def toggle_underline(self):
-        f=QTextCharFormat(); f.setFontUnderline(not self.current().editor.fontUnderline()); self.merge_format(f)
-    def set_font(self,font):
-        f=QTextCharFormat(); f.setFontFamily(font.family()); self.merge_format(f)
-    def set_size(self,size):
-        f=QTextCharFormat(); f.setFontPointSize(size); self.merge_format(f)
-    def align(self,value):
-        if self.current():self.current().editor.setAlignment(value)
-    def text_color(self):
-        color=QColorDialog.getColor(Qt.black,self,"رنگ متن")
-        if color.isValid():
-            f=QTextCharFormat(); f.setForeground(color); self.merge_format(f)
-
-class MainWindow(QMainWindow):
-    def __init__(self):
-        super().__init__(); self.setWindowTitle("برنامه‌ریز ماهانه | Monthly Planner"); self.setWindowIcon(QIcon(os.path.join(APP_DIR,"assets","monthlyplanner_icon.png"))); self.resize(1250,820); self.setMinimumSize(900,600)
-        self.pages=[]; self.tabs=QTabWidget(); self.tabs.setLayoutDirection(Qt.RightToLeft); self.setCentralWidget(self.tabs)
-        saved=self.read_data()
-        for month in MONTHS:
-            page=MonthPage(month,saved.get(month,default_month())); self.pages.append(page); self.tabs.addTab(page,month)
-        self.word_page=WordEditorPage(); self.tabs.addTab(self.word_page,"ویرایشگر Word")
-        self.make_toolbar(); self.statusBar().showMessage("اطلاعات هر ماه به‌صورت مستقل ذخیره می‌شود.")
-        bg=os.path.join(APP_DIR,"assets","planner_background.svg").replace(os.sep,"/")
-        self.setStyleSheet("QMainWindow{background-image:url(\'%s\');background-position:center;background-repeat:no-repeat;background-color:#dce7ed;} QTabWidget{background:transparent;} QTabWidget::pane{border:2px solid #c5a46d;background:rgba(248,250,252,238);} QTabBar::tab{background:#203b54;color:white;padding:9px 13px;border:1px solid #d6b56d;} QTabBar::tab:selected{background:#d6b56d;color:#14283c;font-weight:bold;} QToolBar{background:#14283c;border:0;padding:5px;} QToolBar QPushButton{background:#d6b56d;color:#14283c;border:0;border-radius:5px;padding:7px 12px;}"%bg)
-    def make_toolbar(self):
-        bar=self.addToolBar("ابزارها"); bar.setMovable(False)
-        for label,fn in [("ذخیره برنامه",self.save_data),("PDF ماه",self.export_pdf),("PDF سال",self.export_all_pdf),("انتخاب فونت",self.choose_font),("رنگ دلخواه",self.custom_color)]:
-            b=QPushButton(label); b.clicked.connect(fn); bar.addWidget(b)
-    def read_data(self):
-        try:
-            if os.path.exists(DATA_FILE):
-                with open(DATA_FILE,"r",encoding="utf-8") as f:
-                    data=json.load(f); return data if isinstance(data,dict) else {}
-        except Exception:pass
-        return {}
-    def save_data(self):
-        try:
-            with open(DATA_FILE,"w",encoding="utf-8") as f:json.dump({p.month:p.get_data() for p in self.pages},f,ensure_ascii=False,indent=2)
-            self.statusBar().showMessage("اطلاعات با موفقیت ذخیره شد.",4000)
-        except Exception as e:QMessageBox.critical(self,"خطا","ذخیره اطلاعات انجام نشد:\n"+str(e))
-    def export_page(self,page,path):pdf_from_html(page.export_html(),path,QPrinter.Landscape)
-    def export_pdf(self):
-        page=self.pages[self.tabs.currentIndex()] if self.tabs.currentIndex()<len(self.pages) else None
-        if not page:return
-        path,_=QFileDialog.getSaveFileName(self,"ذخیره PDF",page.month+".pdf","PDF (*.pdf)")
-        if path:
-            try:self.save_data(); self.export_page(page,path); QMessageBox.information(self,"انجام شد","فایل PDF ساخته شد.")
-            except Exception as e:QMessageBox.critical(self,"خطا",str(e))
-    def export_all_pdf(self):
-        folder=QFileDialog.getExistingDirectory(self,"انتخاب پوشه خروجی")
-        if not folder:return
-        try:
-            self.save_data()
-            for page in self.pages:self.export_page(page,os.path.join(folder,page.month+".pdf"))
-            QMessageBox.information(self,"انجام شد","PDF هر ۱۲ ماه ذخیره شد.")
-        except Exception as e:QMessageBox.critical(self,"خطا",str(e))
-    def choose_font(self):
-        font,ok=QFontDialog.getFont(QApplication.font(),self,"انتخاب فونت")
-        if ok:QApplication.setFont(font)
-    def custom_color(self):
-        color=QColorDialog.getColor(QColor("#d6b56d"),self,"انتخاب رنگ زمینه")
-        if color.isValid():self.setStyleSheet("QMainWindow{background:%s;}"%color.name())
-    def closeEvent(self,event):self.save_data(); event.accept()
-
-if __name__=="__main__":
-    app=QApplication(sys.argv); app.setApplicationName("MonthlyPlanner"); app.setLayoutDirection(Qt.RightToLeft); app.setFont(QFont("Tahoma",9))
-    window=MainWindow(); window.show(); sys.exit(app.exec_())
