@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-from PyQt5.QtWidgets import (QMainWindow, QWidget, QHBoxLayout, QVBoxLayout, QPushButton, QLabel, QStackedWidget, QMessageBox, QDialog, QComboBox, QGroupBox, QFrame, QGraphicsDropShadowEffect, QScrollArea, QSizePolicy, QToolButton)
+from PyQt5.QtWidgets import (QMainWindow, QWidget, QHBoxLayout, QVBoxLayout, QPushButton, QLabel, QStackedWidget, QMessageBox, QDialog, QComboBox, QGroupBox, QFrame, QGraphicsDropShadowEffect, QScrollArea, QSizePolicy, QToolButton, QButtonGroup)
 from PyQt5.QtGui import QColor
 from PyQt5.QtCore import Qt, pyqtSignal, QSettings
 from ui.dashboard import Dashboard
@@ -7,6 +7,55 @@ from ui.pages import build_pages
 from ui.auth_dialog import UsersDialog
 from ui.theme_manager import THEMES, app_stylesheet
 from ui.magic_effects import MagicEffects
+
+
+class NavGroupHeader(QWidget):
+    toggled = pyqtSignal(bool)
+    def __init__(self, title, parent=None):
+        super().__init__(parent)
+        self.setObjectName("navGroupHeader")
+        self.setLayoutDirection(Qt.LeftToRight)
+        self._checked = False
+        row = QHBoxLayout(self)
+        row.setContentsMargins(8, 2, 8, 2)
+        row.setSpacing(8)
+        self.arrow = QToolButton()
+        self.arrow.setObjectName("navGroupArrow")
+        self.arrow.setAutoRaise(True)
+        self.arrow.setArrowType(Qt.RightArrow)
+        self.arrow.setFixedSize(24, 26)
+        self.label = QLabel(title)
+        self.label.setObjectName("navGroupText")
+        # Keep the header row left-to-right so the arrow stays at the left,
+        # while forcing the title to the physical right edge of the full row.
+        self.label.setLayoutDirection(Qt.LeftToRight)
+        self.label.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
+        self.label.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
+        self.label.setContentsMargins(0, 0, 2, 0)
+        self.label.setTextInteractionFlags(Qt.NoTextInteraction)
+        row.addWidget(self.arrow, 0, Qt.AlignLeft)
+        row.addWidget(self.label, 1, Qt.AlignVCenter)
+        self.arrow.clicked.connect(self.toggle)
+        self.setCursor(Qt.PointingHandCursor)
+        self.setMinimumHeight(36)
+        self.setMaximumHeight(36)
+    def toggle(self):
+        self.setChecked(not self._checked)
+        self.toggled.emit(self._checked)
+    def setChecked(self, checked):
+        self._checked = bool(checked)
+        self.setProperty("checked", self._checked)
+        self.style().unpolish(self)
+        self.style().polish(self)
+        self.update()
+    def setArrowType(self, arrow_type):
+        self.arrow.setArrowType(arrow_type)
+    def mousePressEvent(self, event):
+        if event.button() == Qt.LeftButton:
+            self.toggle()
+            event.accept()
+        else:
+            super().mousePressEvent(event)
 
 
 class MainWindow(QMainWindow):
@@ -67,6 +116,10 @@ class MainWindow(QMainWindow):
             self.stack.addWidget(page)
             self.pages.append((title, page))
         self.dashboard.magicGroupSelected.connect(self.open_magic_group)
+        for page_title, page in self.pages:
+            if page_title == "امانت کتاب":
+                page.on_change = self.dashboard.refresh_stats
+                break
 
         # Navigation is scrollable; account controls stay in a separate,
         # fixed footer so long menus cannot push the user section around.
@@ -86,13 +139,20 @@ class MainWindow(QMainWindow):
         # Keep the dashboard visible and organize the remaining pages
         # into compact, collapsible accordion groups.
         dashboard_title, dashboard_page = self.pages[0]
+        self.nav_button_group = QButtonGroup(self)
+        self.nav_button_group.setExclusive(True)
         dashboard_button = QPushButton(dashboard_title)
         dashboard_button.setObjectName("navButton")
-        dashboard_button.setLayoutDirection(Qt.RightToLeft)
+        dashboard_button.setCheckable(True)
+        dashboard_button.setChecked(True)
+        self.nav_button_group.addButton(dashboard_button)
+        dashboard_button.setLayoutDirection(Qt.LeftToRight)
+        dashboard_button.setStyleSheet("text-align: right; padding-right: 14px;")
         dashboard_button.setCursor(Qt.PointingHandCursor)
         dashboard_button.setMinimumHeight(41)
         dashboard_button.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
         dashboard_button.setProperty("active", True)
+        dashboard_button.setProperty("pageIndex", 0)
         dashboard_button.clicked.connect(lambda checked=False: self.activateMenu(0))
         nav_layout.addWidget(dashboard_button)
         self.nav_buttons.append(dashboard_button)
@@ -106,21 +166,10 @@ class MainWindow(QMainWindow):
         page_indices = {title: i for i, (title, page) in enumerate(self.pages)}
         self.nav_groups = []
         for group_title, page_titles in groups:
-            header = QToolButton()
-            header.setObjectName("navGroupHeader")
-            header.setText(group_title)
-            # Keep the disclosure arrow on the left while the Persian label
-            # is aligned to the right edge of the button.
-            header.setLayoutDirection(Qt.LeftToRight)
-            header.setToolButtonStyle(Qt.ToolButtonTextBesideIcon)
-            header.setStyleSheet("QToolButton { text-align: right; padding-left: 12px; padding-right: 10px; }")
+            header = NavGroupHeader(group_title)
             header.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
             header.setArrowType(Qt.RightArrow)
-            header.setCheckable(True)
             header.setChecked(False)
-            header.setCursor(Qt.PointingHandCursor)
-            header.setMinimumHeight(36)
-            header.setMaximumHeight(36)
 
             group_box = QFrame()
             group_box.setObjectName("navGroupPanel")
@@ -135,12 +184,16 @@ class MainWindow(QMainWindow):
                 index = page_indices[page_title]
                 button = QPushButton(page_title)
                 button.setObjectName("navButton")
-                button.setLayoutDirection(Qt.RightToLeft)
+                button.setCheckable(True)
+                self.nav_button_group.addButton(button)
+                button.setLayoutDirection(Qt.LeftToRight)
+                button.setStyleSheet("text-align: right; padding-right: 14px;")
                 button.setCursor(Qt.PointingHandCursor)
                 button.setMinimumHeight(34)
                 button.setMaximumHeight(36)
                 button.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
                 button.setProperty("active", False)
+                button.setProperty("pageIndex", index)
                 button.clicked.connect(lambda checked=False, i=index: self.activateMenu(i))
                 group_layout.addWidget(button)
                 self.nav_buttons.append(button)
@@ -180,18 +233,22 @@ class MainWindow(QMainWindow):
         if current_user["Role"] == "admin":
             users_button = QPushButton("مدیریت کاربران")
             users_button.setObjectName("navButton")
+            users_button.setLayoutDirection(Qt.LeftToRight)
+            users_button.setStyleSheet("text-align: right; padding-right: 14px;")
             users_button.setMinimumHeight(36)
             users_button.clicked.connect(self.manage_users)
             account_layout.addWidget(users_button)
 
         switch_button = QPushButton("تغییر کاربر")
         switch_button.setObjectName("navButton")
+        switch_button.setLayoutDirection(Qt.LeftToRight)
+        switch_button.setStyleSheet("text-align: right; padding-right: 14px;")
         switch_button.setMinimumHeight(36)
         switch_button.clicked.connect(self.request_logout)
         account_layout.addWidget(switch_button)
         side.addWidget(account_panel)
 
-        version = QLabel("HomeLib | نسخه ۱.۶.۲")
+        version = QLabel("HomeLib | نسخه ۱.۶.۳")
         version.setObjectName("versionLabel")
         version.setAlignment(Qt.AlignCenter)
         side.addWidget(version)
@@ -266,8 +323,10 @@ class MainWindow(QMainWindow):
         dialog.exec_()
 
     def activateMenu(self, index):
-        for i, button in enumerate(self.nav_buttons):
-            button.setProperty("active", i == index)
+        for button in self.nav_buttons:
+            active = int(button.property("pageIndex")) == int(index)
+            button.setChecked(active)
+            button.setProperty("active", "true" if active else "false")
             button.style().unpolish(button)
             button.style().polish(button)
             button.update()

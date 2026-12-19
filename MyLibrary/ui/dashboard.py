@@ -185,8 +185,8 @@ class MagicMenuWheel(QWidget):
     def __init__(self, parent=None):
         super().__init__(parent)
         self.setObjectName("magicMenuWheel")
-        self.setMinimumHeight(205)
-        self.setMaximumHeight(225)
+        self.setMinimumHeight(260)
+        self.setMaximumHeight(280)
         self.rotation = 0.0
         self.buttons = []
         self.labels = [
@@ -199,7 +199,7 @@ class MagicMenuWheel(QWidget):
             button = QPushButton(label, self)
             button.setObjectName("magicWheelButton")
             button.setCursor(Qt.PointingHandCursor)
-            button.setFixedSize(104, 42)
+            button.setFixedSize(116, 48)
             button.clicked.connect(
                 lambda checked=False, selected=group: self.groupSelected.emit(selected)
             )
@@ -209,7 +209,7 @@ class MagicMenuWheel(QWidget):
         self.timer.start(55)
 
     def rotate_wheel(self):
-        self.rotation = (self.rotation + 0.35) % 360
+        self.rotation = (self.rotation + 1.8) % 360
         self._position_buttons()
         self.update()
 
@@ -220,7 +220,7 @@ class MagicMenuWheel(QWidget):
     def _position_buttons(self):
         cx = self.width() / 2.0
         cy = self.height() / 2.0
-        radius = min(78, max(58, self.width() * 0.19))
+        radius = min(100, max(76, self.width() * 0.20))
         for index, button in enumerate(self.buttons):
             angle = math.radians(self.rotation + index * 90 - 90)
             x = cx + math.cos(angle) * radius - button.width() / 2
@@ -235,9 +235,9 @@ class MagicMenuWheel(QWidget):
         radius = min(78, max(58, self.width() * 0.19))
         painter.setPen(QPen(QColor("#d4ae69"), 2))
         painter.setBrush(Qt.NoBrush)
-        painter.drawEllipse(QPointF(cx, cy), radius + 29, radius + 29)
+        painter.drawEllipse(QPointF(cx, cy), radius + 36, radius + 36)
         painter.setPen(QPen(QColor(212, 174, 105, 110), 1, Qt.DashLine))
-        painter.drawEllipse(QPointF(cx, cy), radius - 25, radius - 25)
+        painter.drawEllipse(QPointF(cx, cy), radius - 31, radius - 31)
         painter.setPen(QColor("#ffe4a3"))
         painter.setFont(QFont("Tahoma", 10, QFont.Bold))
         painter.drawText(int(cx - 65), int(cy - 14), 130, 28,
@@ -608,8 +608,8 @@ class Dashboard(QWidget):
         self.loan_card.value_label.setText(
             to_persian_digits(
                 self.db.scalar(
-                    "SELECT COUNT(*) FROM Loans "
-                    "WHERE ReturnDate IS NULL"
+                    "SELECT COUNT(DISTINCT LoanID) FROM Loans "
+                    "WHERE COALESCE(TRIM(ReturnDate),'')='' "
                 )
             )
         )
@@ -617,8 +617,10 @@ class Dashboard(QWidget):
         self.reading_card.value_label.setText(
             to_persian_digits(
                 self.db.scalar(
-                    "SELECT COUNT(DISTINCT BookID) "
-                    "FROM ReadingSessions"
+                    "SELECT COUNT(DISTINCT r.BookID) "
+                    "FROM ReadingSessions r "
+                    "WHERE NOT EXISTS (SELECT 1 FROM StudyExclusions x "
+                    "WHERE x.UserID=r.UserID AND x.BookID=r.BookID)"
                 )
             )
         )
