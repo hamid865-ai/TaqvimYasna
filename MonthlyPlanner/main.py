@@ -294,7 +294,7 @@ class MainWindow(QMainWindow):
             page=MonthPage(month,saved.get(month,default_month())); self.pages.append(page); self.tabs.addTab(page,month)
         self.word_page=WordEditorPage(); self.tabs.addTab(self.word_page,"ویرایشگر Word")
         self.make_toolbar(); self.statusBar().showMessage("اطلاعات هر ماه به‌صورت مستقل ذخیره می‌شود.")
-        self.setStyleSheet("QMainWindow{background:#dce7ed;} QTabWidget::pane{border:2px solid #c5a46d;background:#f8fafc;} QTabBar::tab{background:#203b54;color:white;padding:9px 13px;border:1px solid #d6b56d;} QTabBar::tab:selected{background:#d6b56d;color:#14283c;font-weight:bold;} QToolBar{background:#14283c;border:0;padding:5px;} QToolBar QPushButton{background:#d6b56d;color:#14283c;border:0;border-radius:5px;padding:7px 12px;}")
+        bg=os.path.join(APP_DIR,"assets","planner_background.svg").replace("\\\\","/")\n        self.setStyleSheet("QMainWindow{background-image:url(\'%s\');background-position:center;background-repeat:no-repeat;background-color:#dce7ed;} QTabWidget{background:transparent;} QTabWidget::pane{border:2px solid #c5a46d;background:rgba(248,250,252,238);} QTabBar::tab{background:#203b54;color:white;padding:9px 13px;border:1px solid #d6b56d;} QTabBar::tab:selected{background:#d6b56d;color:#14283c;font-weight:bold;} QToolBar{background:#14283c;border:0;padding:5px;} QToolBar QPushButton{background:#d6b56d;color:#14283c;border:0;border-radius:5px;padding:7px 12px;}"%bg)
     def make_toolbar(self):
         bar=self.addToolBar("ابزارها"); bar.setMovable(False)
         for label,fn in [("ذخیره برنامه",self.save_data),("PDF ماه",self.export_pdf),("PDF سال",self.export_all_pdf),("انتخاب فونت",self.choose_font),("رنگ دلخواه",self.custom_color)]:
