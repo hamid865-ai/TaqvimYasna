@@ -306,5 +306,107 @@ class MonthPage(QWidget):
         </style></head><body><div class="frame"><div class="inner"><div class="ornament">%s</div>
         <h1>%s</h1><div class="quote">%s</div>
         <table dir="rtl"><thead><tr>%s</tr></thead><tbody>%s</tbody></table>
-        <div class="foot">برنامه‌ریز ماهانه　|　%s</div></div></div></body></html>"""%(paper,accent,paper,accent,accent,dark,accent,dark,panel if False else dark,accent,accent,dark,ornament,title,quote,headers,body,html.escape(name))
+        <div class="foot">برنامه‌ریز ماهانه　|　%s</div></div></div></body></html>"""%(paper,accent,paper,accent,accent,dark,accent,dark,dark,accent,accent,dark,ornament,title,quote,headers,body,html.escape(name))
 
+
+class MainWindow(QMainWindow):
+    def __init__(self):
+        super().__init__()
+        self.setWindowTitle("برنامه‌ریز ماهانه | Monthly Planner")
+        icon_path=os.path.join(APP_DIR,"assets","monthlyplanner_icon.png")
+        if os.path.exists(icon_path): self.setWindowIcon(QIcon(icon_path))
+        self.resize(1250,820); self.setMinimumSize(900,600)
+        self.pages=[]
+        self.tabs=QTabWidget(); self.tabs.setLayoutDirection(Qt.RightToLeft)
+        self.player=MusicPlayer()
+        central=QWidget(); layout=QVBoxLayout(central)
+        layout.setContentsMargins(6,6,6,6)
+        layout.addWidget(self.tabs,1); layout.addWidget(self.player)
+        self.setCentralWidget(central)
+        self.selected_template="کلاسیک طلایی"
+        saved=self.read_data()
+        for month in MONTHS:
+            page=MonthPage(month,saved.get(month,default_month()))
+            self.pages.append(page); self.tabs.addTab(page,month)
+        self.make_toolbar()
+        self.statusBar().showMessage("اطلاعات هر ماه به‌صورت مستقل ذخیره می‌شود.")
+        bg=os.path.join(APP_DIR,"assets","planner_background.svg").replace(os.sep,"/")
+        self.setStyleSheet("QMainWindow{background-image:url('%s');background-position:center;background-repeat:no-repeat;background-color:#dce7ed;} QTabWidget{background:transparent;} QTabWidget::pane{border:2px solid #c5a46d;background:rgba(248,250,252,238);} QTabBar::tab{background:#203b54;color:white;padding:9px 13px;border:1px solid #d6b56d;} QTabBar::tab:selected{background:#d6b56d;color:#14283c;font-weight:bold;} QToolBar{background:#14283c;border:0;padding:5px;} QToolBar QPushButton{background:#d6b56d;color:#14283c;border:0;border-radius:5px;padding:7px 12px;}"%bg)
+
+    def make_toolbar(self):
+        bar=self.addToolBar("ابزارها"); bar.setMovable(False)
+        actions=[("ذخیره برنامه",self.save_data),("PDF ماه",self.export_pdf),
+                 ("PDF سال",self.export_all_pdf),("قالب خروجی",self.choose_template),
+                 ("انتخاب فونت",self.choose_font),("رنگ دلخواه",self.custom_color)]
+        for label,fn in actions:
+            b=QPushButton(label); b.clicked.connect(fn); bar.addWidget(b)
+
+    def read_data(self):
+        try:
+            if os.path.exists(DATA_FILE):
+                with open(DATA_FILE,"r",encoding="utf-8") as f:
+                    data=json.load(f)
+                    return data if isinstance(data,dict) else {}
+        except Exception:
+            pass
+        return {}
+
+    def save_data(self):
+        try:
+            with open(DATA_FILE,"w",encoding="utf-8") as f:
+                json.dump({p.month:p.get_data() for p in self.pages},f,ensure_ascii=False,indent=2)
+            self.statusBar().showMessage("اطلاعات با موفقیت ذخیره شد.",4000)
+        except Exception as e:
+            QMessageBox.critical(self,"خطا","ذخیره اطلاعات انجام نشد:\\n"+str(e))
+
+    def choose_template(self):
+        dlg=TemplateGallery(self.selected_template,self)
+        if dlg.exec_()==QDialog.Accepted:
+            self.selected_template=dlg.selected
+            self.statusBar().showMessage("قالب خروجی انتخاب شد: "+self.selected_template,4000)
+
+    def export_page(self,page,path):
+        pdf_from_html(page.export_html(self.selected_template),path,QPrinter.Landscape)
+
+    def export_pdf(self):
+        index=self.tabs.currentIndex()
+        page=self.pages[index] if 0<=index<len(self.pages) else None
+        if not page:return
+        path,_=QFileDialog.getSaveFileName(self,"ذخیره PDF",page.month+".pdf","PDF (*.pdf)")
+        if path:
+            try:
+                self.save_data(); self.export_page(page,path)
+                QMessageBox.information(self,"انجام شد","فایل PDF ساخته شد.")
+            except Exception as e:
+                QMessageBox.critical(self,"خطا",str(e))
+
+    def export_all_pdf(self):
+        folder=QFileDialog.getExistingDirectory(self,"انتخاب پوشه خروجی")
+        if not folder:return
+        try:
+            self.save_data()
+            for page in self.pages:
+                self.export_page(page,os.path.join(folder,page.month+".pdf"))
+            QMessageBox.information(self,"انجام شد","PDF هر ۱۲ ماه ذخیره شد.")
+        except Exception as e:
+            QMessageBox.critical(self,"خطا",str(e))
+
+    def choose_font(self):
+        font,ok=QFontDialog.getFont(QApplication.font(),self,"انتخاب فونت")
+        if ok: QApplication.setFont(font)
+
+    def custom_color(self):
+        color=QColorDialog.getColor(QColor("#d6b56d"),self,"انتخاب رنگ زمینه")
+        if color.isValid(): self.setStyleSheet("QMainWindow{background:%s;}"%color.name())
+
+    def closeEvent(self,event):
+        self.save_data(); event.accept()
+
+
+if __name__=="__main__":
+    app=QApplication(sys.argv)
+    app.setApplicationName("MonthlyPlanner")
+    app.setLayoutDirection(Qt.RightToLeft)
+    app.setFont(QFont("Tahoma",9))
+    window=MainWindow(); window.show()
+    sys.exit(app.exec_())
