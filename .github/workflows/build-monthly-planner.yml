@@ -28,7 +28,7 @@ jobs:
       - name: Create application icon
         working-directory: MonthlyPlanner
         run: |
-          python -c "import cairosvg; cairosvg.svg2png(url='assets/monthlyplanner_icon.svg', write_to='assets/monthlyplanner_icon.png', output_width=256, output_height=256); from PIL import Image; Image.open('assets/monthlyplanner_icon.png').save('assets/monthlyplanner_icon.ico', format='ICO', sizes=[(16,16),(24,24),(32,32),(48,48),(64,64),(128,128),(256,256)])"
+          python build_icon.py
       - name: Build Windows application
         working-directory: MonthlyPlanner
         run: |
