@@ -77,7 +77,11 @@ class JalaliCalendarDialog(QDialog):
         self.month_label = QLabel(); self.month_label.setAlignment(Qt.AlignCenter)
         nav.addWidget(self.prev_button); nav.addWidget(self.month_label, 1); nav.addWidget(self.next_button)
         root.addLayout(nav)
-        self.grid = QGridLayout(); self.grid.setSpacing(3); root.addLayout(self.grid)
+        self.grid = QGridLayout(); self.grid.setSpacing(3)
+        # Use a fixed left-to-right grid and map Persian weekdays from right to left.
+        # This avoids Qt RTL layout mirroring the columns a second time.
+        self.grid.setLayoutDirection(Qt.LeftToRight)
+        root.addLayout(self.grid)
         self.today_button = QPushButton("رفتن به امروز")
         root.addWidget(self.today_button)
         self.prev_button.clicked.connect(lambda: self.change_month(-1))
@@ -105,7 +109,8 @@ class JalaliCalendarDialog(QDialog):
             widget = item.widget()
             if widget: widget.deleteLater()
         self.month_label.setText("%s %s" % (_MONTHS[self.view_month-1], fa(self.view_year)))
-        for col, day_name in enumerate(_WEEKDAYS):
+        for weekday_index, day_name in enumerate(_WEEKDAYS):
+            col = 6 - weekday_index
             label = QLabel(day_name); label.setAlignment(Qt.AlignCenter)
             label.setMinimumHeight(28); label.setStyleSheet("font-family: Tahoma; font-size: 10pt; font-weight: bold;"); self.grid.addWidget(label, 0, col)
         first = jalali_to_gregorian(self.view_year, self.view_month, 1)
@@ -120,7 +125,8 @@ class JalaliCalendarDialog(QDialog):
             this_year = jalali_to_gregorian(self.view_year, 1, 1)
             count = this_year.daysTo(next_year) - 336
         for day in range(1, count+1):
-            col = (offset + day - 1) % 7
+            weekday_index = (offset + day - 1) % 7
+            col = 6 - weekday_index
             row = (offset + day - 1) // 7 + 1
             date = jalali_to_gregorian(self.view_year, self.view_month, day)
             button = QPushButton(fa(day)); button.setFixedSize(40, 36)
