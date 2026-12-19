@@ -16,13 +16,13 @@ THEMES = {
         "background": str(BACKGROUND_PATH),
     },
     "light": {
-        "title": "روشن",
-        "window": "#F4F0E7", "sidebar": "#E8DFCF", "panel": "#FFFDF8",
-        "panel_alt": "#F1EBDD", "border": "#D2C5AE", "accent": "#A77B35",
-        "accent_text": "#79551F", "text": "#283746", "muted": "#687786",
-        "input": "#FFFFFF", "input_text": "#263746", "table": "#FFFFFF",
-        "table_alt": "#F5F1E8", "selection": "#E8D5A9", "header": "#E7DCC7",
-        "header_text": "#59401F", "surface": "rgba(255, 253, 248, 238)",
+        "title": "روشن طلایی و سورمه‌ای",
+        "window": "#F4F1E8", "sidebar": "#14283C", "panel": "#FFFDF7",
+        "panel_alt": "#E9E3D5", "border": "#C7B995", "accent": "#C9A34E",
+        "accent_text": "#E8CB83", "text": "#263747", "muted": "#667584",
+        "input": "#FFFFFF", "input_text": "#263747", "table": "#FFFFFF",
+        "table_alt": "#F3F0E7", "selection": "#E8D39A", "header": "#183650",
+        "header_text": "#F1D58B", "surface": "rgba(255, 253, 247, 238)",
         "background": str(ASSETS_DIR / "light_library.svg"),
     },
     "magic": {
@@ -66,17 +66,18 @@ def app_stylesheet(theme_id):
         font-weight: bold; text-align: right;
     }
     QPushButton#navButton:hover { background: %(panel_alt)s; border: 1px solid %(accent)s; }
-    QPushButton#navButton[active="true"] {
+    QPushButton#navButton[active="true"], QPushButton#navButton:checked {
         background: %(accent)s; color: %(sidebar)s; border: 2px solid %(accent_text)s;
     }
+    QLabel#navGroupText { color: %(accent_text)s; }
     QWidget#navContent { background: transparent; }
-    QToolButton#navGroupHeader {
+    QWidget#navGroupHeader {
         background: %(panel_alt)s; color: %(accent_text)s;
         border: 1px solid %(accent)s; border-radius: 8px;
         padding: 7px 10px; font-size: 11px; font-weight: bold;
         text-align: right;
     }
-    QToolButton#navGroupHeader:hover, QToolButton#navGroupHeader:checked {
+    QWidget#navGroupHeader:hover, QWidget#navGroupHeader[checked="true"] {
         background: %(panel)s; border: 2px solid %(accent)s;
     }
     QFrame#navGroupPanel {

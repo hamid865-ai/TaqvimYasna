@@ -56,6 +56,14 @@ class Database:
                         'ALTER TABLE "%s" ADD COLUMN "%s" %s' %
                         (table, name, definition)
                     )
+        connection.execute("""CREATE TABLE IF NOT EXISTS StudyExclusions (
+            ExclusionID INTEGER PRIMARY KEY AUTOINCREMENT,
+            UserID INTEGER NOT NULL REFERENCES Users(UserID) ON DELETE CASCADE,
+            BookID INTEGER NOT NULL REFERENCES Books(BookID) ON DELETE CASCADE,
+            ExcludedAt TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            UNIQUE(UserID, BookID)
+        )""")
+        connection.execute("CREATE INDEX IF NOT EXISTS IX_StudyExclusions_UserBook ON StudyExclusions(UserID,BookID)")
         connection.execute("CREATE INDEX IF NOT EXISTS IX_ReadingSessions_User ON ReadingSessions(UserID)")
         connection.execute("CREATE INDEX IF NOT EXISTS IX_QuizAttempts_User ON QuizAttempts(UserID)")
         connection.execute("CREATE INDEX IF NOT EXISTS IX_UserBookProgress_User ON UserBookProgress(UserID)")

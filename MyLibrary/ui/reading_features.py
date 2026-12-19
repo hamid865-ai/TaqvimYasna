@@ -9,6 +9,7 @@ from html.parser import HTMLParser
 from datetime import datetime, date, timedelta
 from PyQt5.QtWidgets import QFileDialog
 from config import DATA_DIR
+from ui.search_widgets import attach_persian_prefix_search
 from PyQt5.QtCore import Qt, QTimer, QRectF
 from PyQt5.QtGui import QPainter, QColor, QPen, QFont
 from PyQt5.QtWidgets import (
@@ -33,20 +34,30 @@ def user_metrics(db, user_id):
                       COALESCE(SUM(PagesRead),0) AS pages,
                       COALESCE(SUM(CASE WHEN DurationSeconds>0 THEN PagesRead ELSE 0 END),0) AS timed_pages,
                       COUNT(*) AS sessions
-               FROM ReadingSessions WHERE UserID=?""", (user_id,)
+               FROM ReadingSessions r WHERE r.UserID=?
+                 AND NOT EXISTS (SELECT 1 FROM StudyExclusions x
+                                 WHERE x.UserID=r.UserID AND x.BookID=r.BookID)""", (user_id,)
         ).fetchone()
         completed = c.execute(
-            "SELECT COUNT(*) FROM UserBookProgress WHERE UserID=? AND Status='completed'",
+            """SELECT COUNT(*) FROM UserBookProgress p WHERE p.UserID=? AND p.Status='completed'
+               AND NOT EXISTS (SELECT 1 FROM StudyExclusions x
+                               WHERE x.UserID=p.UserID AND x.BookID=p.BookID)""",
             (user_id,)
         ).fetchone()[0]
         active_days = c.execute(
             """SELECT COUNT(DISTINCT SessionDate) FROM ReadingSessions
-               WHERE UserID=? AND SessionDate>=? AND DurationSeconds>0""",
+               WHERE UserID=? AND SessionDate>=? AND DurationSeconds>0
+                 AND NOT EXISTS (SELECT 1 FROM StudyExclusions x
+                                 WHERE x.UserID=ReadingSessions.UserID
+                                   AND x.BookID=ReadingSessions.BookID)""",
             (user_id, (date.today() - timedelta(days=29)).isoformat())
         ).fetchone()[0]
         first_quiz = c.execute(
             """SELECT AVG(q.Score) FROM QuizAttempts q
-               WHERE q.UserID=? AND q.AttemptID=(
+               WHERE q.UserID=?
+                 AND NOT EXISTS (SELECT 1 FROM StudyExclusions x
+                                 WHERE x.UserID=q.UserID AND x.BookID=q.BookID)
+                 AND q.AttemptID=(
                  SELECT MIN(q2.AttemptID) FROM QuizAttempts q2
                  WHERE q2.UserID=q.UserID AND q2.BookID=q.BookID
                )""", (user_id,)
@@ -280,6 +291,7 @@ class QuestionEntryDialog(QDialog):
         root = QVBoxLayout(self)
         form = QFormLayout()
         self.book = QComboBox()
+        attach_persian_prefix_search(self.book)
         with db.session() as c:
             books = c.execute("SELECT BookID,Title FROM Books ORDER BY Title").fetchall()
         for book in books:
@@ -451,6 +463,7 @@ class StudyPage(QWidget):
         root.addWidget(title)
         form = QHBoxLayout()
         self.book = QComboBox()
+        attach_persian_prefix_search(self.book)
         self.start_page = QSpinBox()
         self.start_page.setRange(0, 1000000)
         self.start_page.setValue(1)
@@ -513,8 +526,8 @@ class StudyPage(QWidget):
         history_title = QLabel("آخرین جلسات مطالعه من")
         history_title.setObjectName("pageTitle")
         root.addWidget(history_title)
-        self.history = QTableWidget(0, 5)
-        self.history.setHorizontalHeaderLabels(["کتاب", "تاریخ", "صفحات", "زمان فعال", "صفحه در ساعت"])
+        self.history = QTableWidget(0, 6)
+        self.history.setHorizontalHeaderLabels(["کتاب", "تاریخ", "صفحات", "زمان فعال", "صفحه در ساعت", "عملیات"])
         self.history.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
         self.history.setEditTriggers(QTableWidget.NoEditTriggers)
         self.history.setMaximumHeight(210)
@@ -527,8 +540,14 @@ class StudyPage(QWidget):
     def refresh_books(self):
         current = self.book.currentData() if hasattr(self, "book") else None
         self.book.clear()
+        proxy = getattr(self.book, "_persian_search_proxy", None)
+        if proxy is not None:
+            proxy.set_query("")
         with self.db.session() as c:
-            rows = c.execute("SELECT BookID,Title FROM Books ORDER BY Title").fetchall()
+            rows = c.execute("""SELECT b.BookID,b.Title FROM Books b
+                            WHERE NOT EXISTS (SELECT 1 FROM StudyExclusions x
+                                              WHERE x.UserID=? AND x.BookID=b.BookID)
+                            ORDER BY b.Title""", (self.user["UserID"],)).fetchall()
         for row in rows:
             self.book.addItem(row["Title"], row["BookID"])
         idx = self.book.findData(current)
@@ -749,9 +768,12 @@ class StudyPage(QWidget):
     def refresh_history(self):
         with self.db.session() as c:
             rows = c.execute(
-                """SELECT b.Title,r.SessionDate,r.PagesRead,r.DurationSeconds
+                """SELECT r.SessionID,b.Title,r.SessionDate,r.PagesRead,r.DurationSeconds
                    FROM ReadingSessions r JOIN Books b ON b.BookID=r.BookID
-                   WHERE r.UserID=? ORDER BY r.SessionID DESC LIMIT 20""",
+                   WHERE r.UserID=?
+                     AND NOT EXISTS (SELECT 1 FROM StudyExclusions x
+                                     WHERE x.UserID=r.UserID AND x.BookID=r.BookID)
+                   ORDER BY r.SessionID DESC LIMIT 20""",
                 (self.user["UserID"],)
             ).fetchall()
         self.history.setRowCount(len(rows))
@@ -762,6 +784,32 @@ class StudyPage(QWidget):
                       fmt_duration(seconds), "%.1f" % speed]
             for j, value in enumerate(values):
                 self.history.setItem(i, j, QTableWidgetItem(str(value)))
+            delete_button = QPushButton("حذف جلسه")
+            delete_button.setMinimumHeight(28)
+            delete_button.clicked.connect(
+                lambda checked=False, sid=row["SessionID"]: self.delete_history_session(sid)
+            )
+            self.history.setCellWidget(i, 5, delete_button)
+
+    def delete_history_session(self, session_id):
+        answer = QMessageBox.question(
+            self, "حذف جلسه مطالعه",
+            "آیا از حذف این جلسه مطالعه از سوابق خود مطمئن هستید؟\n"
+            "این عملیات فقط همین جلسه را حذف می‌کند و کتاب از کتابخانه پاک نخواهد شد.",
+            QMessageBox.Yes | QMessageBox.No, QMessageBox.No
+        )
+        if answer != QMessageBox.Yes:
+            return
+        try:
+            with self.db.session() as c:
+                c.execute(
+                    "DELETE FROM ReadingSessions WHERE SessionID=? AND UserID=?",
+                    (session_id, self.user["UserID"])
+                )
+            self.refresh_history()
+            self.status.setText("جلسه انتخاب‌شده از سوابق مطالعه حذف شد.")
+        except Exception as exc:
+            QMessageBox.critical(self, "خطا در حذف جلسه", str(exc))
 
     def refresh(self):
         self.refresh_books()
@@ -809,9 +857,18 @@ class BookRoulettePage(QWidget):
         list_title = QLabel("فهرست کتاب‌های انتخاب‌شده من")
         list_title.setObjectName("pageTitle")
         root.addWidget(list_title)
-        self.selected_grid = QTableWidget(0, 3)
-        self.selected_grid.setHorizontalHeaderLabels(["عنوان کتاب", "تاریخ انتخاب", "وضعیت"])
+        selection_actions = QHBoxLayout()
+        remove_selection = QPushButton("حذف کتاب انتخاب‌شده از فهرست")
+        remove_selection.clicked.connect(self.remove_selection)
+        selection_actions.addWidget(remove_selection)
+        selection_actions.addStretch(1)
+        root.addLayout(selection_actions)
+        self.selected_grid = QTableWidget(0, 4)
+        self.selected_grid.setHorizontalHeaderLabels(["شناسه", "عنوان کتاب", "تاریخ انتخاب", "وضعیت"])
+        self.selected_grid.setColumnHidden(0, True)
         self.selected_grid.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
+        self.selected_grid.setSelectionBehavior(QTableWidget.SelectRows)
+        self.selected_grid.setSelectionMode(QTableWidget.SingleSelection)
         self.selected_grid.setEditTriggers(QTableWidget.NoEditTriggers)
         self.selected_grid.setMaximumHeight(190)
         root.addWidget(self.selected_grid)
@@ -820,7 +877,7 @@ class BookRoulettePage(QWidget):
     def refresh_selections(self):
         with self.db.session() as c:
             rows = c.execute(
-                """SELECT b.Title,s.SelectedAt,s.Status FROM BookSelections s
+                """SELECT s.BookID,b.Title,s.SelectedAt,s.Status FROM BookSelections s
                    JOIN Books b ON b.BookID=s.BookID WHERE s.UserID=?
                    AND s.Status IN ('selected','completed') ORDER BY s.SelectedAt DESC""",
                 (self.user["UserID"],)
@@ -828,8 +885,28 @@ class BookRoulettePage(QWidget):
         self.selected_grid.setRowCount(len(rows))
         for i, row in enumerate(rows):
             status = "تمام‌شده" if row["Status"] == "completed" else "در فهرست مطالعه"
-            for j, value in enumerate([row["Title"], row["SelectedAt"], status]):
-                self.selected_grid.setItem(i, j, QTableWidgetItem(str(value)))
+            values = [row["BookID"], row["Title"], row["SelectedAt"], status]
+            for j, value in enumerate(values):
+                item = QTableWidgetItem(str(value))
+                if j == 0: item.setData(Qt.UserRole, row["BookID"])
+                self.selected_grid.setItem(i, j, item)
+
+    def remove_selection(self):
+        row = self.selected_grid.currentRow()
+        if row < 0:
+            QMessageBox.information(self, "انتخاب کتاب", "ابتدا کتاب موردنظر را از فهرست انتخاب کنید.")
+            return
+        book_id = self.selected_grid.item(row, 0).data(Qt.UserRole)
+        if self.selected_grid.item(row, 3).text() == "تمام‌شده":
+            QMessageBox.information(self, "کتاب تمام‌شده", "کتاب‌های تمام‌شده از سوابق مطالعه و امتیاز شما حذف نمی‌شوند.")
+            return
+        if QMessageBox.question(self, "تأیید حذف", "این کتاب از فهرست مطالعه شما حذف شود؟",
+                                QMessageBox.Yes | QMessageBox.No, QMessageBox.No) != QMessageBox.Yes:
+            return
+        with self.db.session() as c:
+            c.execute("UPDATE BookSelections SET Status='rejected' WHERE UserID=? AND BookID=? AND Status='selected'",
+                      (self.user["UserID"], book_id))
+        self.refresh_selections()
 
     def draw(self):
         with self.db.session() as c:
@@ -849,8 +926,10 @@ class BookRoulettePage(QWidget):
                      AND NOT EXISTS(SELECT 1 FROM UserBookProgress p
                                     WHERE p.UserID=? AND p.BookID=b.BookID
                                       AND p.Status='completed')
+                     AND NOT EXISTS(SELECT 1 FROM StudyExclusions x
+                                    WHERE x.UserID=? AND x.BookID=b.BookID)
                    ORDER BY RANDOM() LIMIT 1""",
-                (self.user["UserID"], self.user["UserID"])
+                (self.user["UserID"], self.user["UserID"], self.user["UserID"])
             ).fetchone()
         if not row:
             self.current_book = None
