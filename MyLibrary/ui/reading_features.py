@@ -490,8 +490,6 @@ class StudyPage(QWidget):
         self.start_button = QPushButton("شروع مطالعه")
         self.pause_button = QPushButton("مکث")
         self.finish_button = QPushButton("پایان و ذخیره جلسه")
-        self.remove_book_button = QPushButton("حذف کتاب از فهرست مطالعه")
-        self.remove_book_button.clicked.connect(self.remove_current_book)
         self.pause_button.setEnabled(False)
         self.finish_button.setEnabled(False)
         self.start_button.clicked.connect(self.start)
@@ -500,7 +498,6 @@ class StudyPage(QWidget):
         buttons.addWidget(self.start_button)
         buttons.addWidget(self.pause_button)
         buttons.addWidget(self.finish_button)
-        buttons.addWidget(self.remove_book_button)
         timer_layout.addLayout(buttons)
         root.addWidget(timer_box)
         actions = QHBoxLayout()
@@ -529,8 +526,8 @@ class StudyPage(QWidget):
         history_title = QLabel("آخرین جلسات مطالعه من")
         history_title.setObjectName("pageTitle")
         root.addWidget(history_title)
-        self.history = QTableWidget(0, 5)
-        self.history.setHorizontalHeaderLabels(["کتاب", "تاریخ", "صفحات", "زمان فعال", "صفحه در ساعت"])
+        self.history = QTableWidget(0, 6)
+        self.history.setHorizontalHeaderLabels(["کتاب", "تاریخ", "صفحات", "زمان فعال", "صفحه در ساعت", "عملیات"])
         self.history.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
         self.history.setEditTriggers(QTableWidget.NoEditTriggers)
         self.history.setMaximumHeight(210)
@@ -556,47 +553,6 @@ class StudyPage(QWidget):
         idx = self.book.findData(current)
         if idx >= 0:
             self.book.setCurrentIndex(idx)
-
-    def remove_current_book(self):
-        book_id = self.book.currentData()
-        if book_id is None:
-            QMessageBox.information(self, "انتخاب کتاب", "ابتدا کتاب موردنظر را انتخاب کنید.")
-            return
-        if self.started_at is not None or self.running:
-            QMessageBox.warning(self, "جلسه فعال", "ابتدا جلسه مطالعه را پایان دهید یا آن را لغو کنید؛ هنگام فعال بودن زمان‌سنج حذف مجاز نیست.")
-            return
-        title = self.book.currentText()
-        answer = QMessageBox.question(
-            self, "حذف از فهرست مطالعه",
-            "کتاب «%s» از فهرست مطالعه این کاربر حذف شود؟\n\n"
-            "سوابق زمان، صفحات و آزمون این کتاب در گزارش‌ها و امتیازدهی محاسبه نخواهد شد. "
-            "اطلاعات خام برای حفظ سابقه در پایگاه داده باقی می‌ماند." % title,
-            QMessageBox.Yes | QMessageBox.No, QMessageBox.No
-        )
-        if answer != QMessageBox.Yes:
-            return
-        try:
-            with self.db.session() as c:
-                c.execute(
-                    """INSERT OR IGNORE INTO StudyExclusions(UserID,BookID)
-                       VALUES(?,?)""",
-                    (self.user["UserID"], book_id)
-                )
-                c.execute(
-                    """UPDATE BookSelections SET Status='rejected'
-                       WHERE UserID=? AND BookID=? AND Status IN ('selected','completed')""",
-                    (self.user["UserID"], book_id)
-                )
-                c.execute(
-                    "DELETE FROM UserBookProgress WHERE UserID=? AND BookID=?",
-                    (self.user["UserID"], book_id)
-                )
-            self.refresh_books()
-            self.refresh_history()
-            self.status.setText("کتاب از فهرست مطالعه حذف شد و آمار و امتیاز آن دیگر محاسبه نمی‌شود.")
-            QMessageBox.information(self, "حذف انجام شد", "کتاب از فهرست مطالعه حذف شد.")
-        except Exception as exc:
-            QMessageBox.critical(self, "خطا در حذف کتاب", str(exc))
 
     def start(self):
         if self.book.currentData() is None:
@@ -812,7 +768,7 @@ class StudyPage(QWidget):
     def refresh_history(self):
         with self.db.session() as c:
             rows = c.execute(
-                """SELECT b.Title,r.SessionDate,r.PagesRead,r.DurationSeconds
+                """SELECT r.SessionID,b.Title,r.SessionDate,r.PagesRead,r.DurationSeconds
                    FROM ReadingSessions r JOIN Books b ON b.BookID=r.BookID
                    WHERE r.UserID=?
                      AND NOT EXISTS (SELECT 1 FROM StudyExclusions x
@@ -828,6 +784,32 @@ class StudyPage(QWidget):
                       fmt_duration(seconds), "%.1f" % speed]
             for j, value in enumerate(values):
                 self.history.setItem(i, j, QTableWidgetItem(str(value)))
+            delete_button = QPushButton("حذف جلسه")
+            delete_button.setMinimumHeight(28)
+            delete_button.clicked.connect(
+                lambda checked=False, sid=row["SessionID"]: self.delete_history_session(sid)
+            )
+            self.history.setCellWidget(i, 5, delete_button)
+
+    def delete_history_session(self, session_id):
+        answer = QMessageBox.question(
+            self, "حذف جلسه مطالعه",
+            "آیا از حذف این جلسه مطالعه از سوابق خود مطمئن هستید؟\n"
+            "این عملیات فقط همین جلسه را حذف می‌کند و کتاب از کتابخانه پاک نخواهد شد.",
+            QMessageBox.Yes | QMessageBox.No, QMessageBox.No
+        )
+        if answer != QMessageBox.Yes:
+            return
+        try:
+            with self.db.session() as c:
+                c.execute(
+                    "DELETE FROM ReadingSessions WHERE SessionID=? AND UserID=?",
+                    (session_id, self.user["UserID"])
+                )
+            self.refresh_history()
+            self.status.setText("جلسه انتخاب‌شده از سوابق مطالعه حذف شد.")
+        except Exception as exc:
+            QMessageBox.critical(self, "خطا در حذف جلسه", str(exc))
 
     def refresh(self):
         self.refresh_books()
