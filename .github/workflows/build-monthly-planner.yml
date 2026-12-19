@@ -28,7 +28,7 @@ jobs:
       - name: Build Windows application
         working-directory: MonthlyPlanner
         run: |
-          pyinstaller --noconfirm --clean --windowed --name MonthlyPlanner main.py
+          pyinstaller --noconfirm --clean --windowed --name MonthlyPlanner --add-data "assets;assets" main.py
       - name: Install Inno Setup
         shell: pwsh
         run: |
