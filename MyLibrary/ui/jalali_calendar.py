@@ -77,11 +77,14 @@ class JalaliCalendarDialog(QDialog):
         self.month_label = QLabel(); self.month_label.setAlignment(Qt.AlignCenter)
         nav.addWidget(self.prev_button); nav.addWidget(self.month_label, 1); nav.addWidget(self.next_button)
         root.addLayout(nav)
-        self.grid = QGridLayout(); self.grid.setSpacing(3)
-        # Use a fixed left-to-right grid and map Persian weekdays from right to left.
-        # This avoids Qt RTL layout mirroring the columns a second time.
-        self.grid.setLayoutDirection(Qt.LeftToRight)
-        root.addLayout(self.grid)
+        # Keep the calendar grid inside an LTR host widget. QGridLayout itself
+        # has no setLayoutDirection() method; setting direction on its QWidget
+        # prevents Qt from mirroring our explicitly calculated column positions.
+        self.grid_host = QWidget(self)
+        self.grid_host.setLayoutDirection(Qt.LeftToRight)
+        self.grid = QGridLayout(self.grid_host)
+        self.grid.setSpacing(3)
+        root.addWidget(self.grid_host)
         self.today_button = QPushButton("رفتن به امروز")
         root.addWidget(self.today_button)
         self.prev_button.clicked.connect(lambda: self.change_month(-1))
