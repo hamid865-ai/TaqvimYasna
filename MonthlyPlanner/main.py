@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 import sys, os, json, html
 from PyQt5.QtCore import Qt, QUrl
-from PyQt5.QtGui import QFont, QColor, QIcon, QPainter, QPen, QBrush
+from PyQt5.QtGui import QFont, QColor, QIcon, QPainter, QPen, QBrush, QTextDocument
 from PyQt5.QtWidgets import (
     QApplication, QMainWindow, QWidget, QVBoxLayout, QHBoxLayout, QTabWidget,
     QTableWidget, QTableWidgetItem, QPushButton, QLabel, QLineEdit, QTextEdit,
@@ -306,7 +306,7 @@ class MonthPage(QWidget):
         </style></head><body><div class="frame"><div class="inner"><div class="ornament">%s</div>
         <h1>%s</h1><div class="quote">%s</div>
         <table dir="rtl"><thead><tr>%s</tr></thead><tbody>%s</tbody></table>
-        <div class="foot">برنامه‌ریز ماهانه　|　%s</div></div></div></body></html>"""%(paper,accent,paper,accent,accent,dark,accent,dark,dark,accent,accent,dark,ornament,title,quote,headers,body,html.escape(name))
+        <div class="foot">برنامه‌ریز ماهانه　|　%s</div></div></div></body></html>"""%(paper,accent,paper,accent,accent,dark,accent,dark,dark,accent,accent,dark,accent,ornament,title,quote,headers,body,html.escape(name))
 
 
 class MainWindow(QMainWindow):
